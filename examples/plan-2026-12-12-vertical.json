@@ -1,0 +1,49 @@
+{
+  "day": "2026-12-12",
+  "theme": "新的开始",
+  "layout": "vertical",
+  "total_seconds": 22.0,
+  "date_card": {
+    "solar": "2026-12-12",
+    "month_day": "12/12",
+    "weekday_zh": "星期六",
+    "weekday_en": "Saturday",
+    "lunar": "冬月初四",
+    "lunar_year": 2026,
+    "greeting_zh": "早安，今天是十二月十二日，星期六",
+    "greeting_en": "Good morning. Today is Saturday, December 12."
+  },
+  "shots": [
+    {
+      "line_zh": "早安，今天是十二月十二日，星期六。",
+      "line_en": "Good morning. Today is Saturday, December 12.",
+      "footage": "footage/shot1.mp4",
+      "shot_hint": "日期卡开场 / date card",
+      "duration": 6.131
+    },
+    {
+      "line_zh": "新的一天，新的希望，新的开始。",
+      "line_en": "A new day, new hope, a new beginning.",
+      "footage": "footage/shot2.mp4",
+      "shot_hint": "街景实拍，与台词对应",
+      "duration": 5.41
+    },
+    {
+      "line_zh": "把目标写下来，一步一步去实现。",
+      "line_en": "Write your goal down, and reach it step by step.",
+      "footage": "footage/shot3.mp4",
+      "shot_hint": "生活细节特写",
+      "duration": 5.41
+    },
+    {
+      "line_zh": "愿你今天收获满满，不负时光。",
+      "line_en": "May your day be fruitful and worthy of the time.",
+      "footage": "footage/shot4.mp4",
+      "shot_hint": "红花特写收尾 / red flower close-up",
+      "duration": 5.049
+    }
+  ],
+  "narration_audio": "audio/narration.wav",
+  "music_audio": "audio/gentle-piano.mp3",
+  "music_volume": 0.18
+}

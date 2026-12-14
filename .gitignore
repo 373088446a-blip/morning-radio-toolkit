@@ -1,0 +1,18 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.DS_Store
+# Media assets are not committed; keep footage/audio local.
+footage/
+audio/
+*.mp4
+*.mov
+*.wav
+*.mp3
+!examples/*.json
+!examples/*.ass
+!examples/*.srt

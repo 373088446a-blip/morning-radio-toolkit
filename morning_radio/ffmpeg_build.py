@@ -1,0 +1,84 @@
+"""Build the ffmpeg command that assembles one episode.
+
+Pipeline: trim/scale each real-footage clip to its line duration ->
+concat -> burn bilingual ASS subtitles -> mix narration over gentle
+piano (music ducked under voice) -> H.264/AAC MP4.
+
+Vertical (TikTok) output is re-laid-out from the source clips at
+1080x1920; a horizontal master is never just shrunk/cropped, so the
+date card and subtitles are never cut off.
+"""
+from __future__ import annotations
+
+import shlex
+import subprocess
+
+from .plan import EpisodePlan
+
+
+def build_ffmpeg_command(plan: EpisodePlan, subtitle_file: str,
+                         output: str = "morning-radio.mp4",
+                         fps: int = 25) -> list[str]:
+    width, height = plan.size
+    clips = [s for s in plan.shots if s.footage]
+    if not clips:
+        raise ValueError("plan has no footage clips; assign real footage to each shot first")
+
+    cmd: list[str] = ["ffmpeg", "-y"]
+    for shot in clips:
+        cmd += ["-t", f"{shot.duration:.3f}", "-i", shot.footage]
+    audio_inputs = []
+    if plan.narration_audio:
+        cmd += ["-i", plan.narration_audio]
+        audio_inputs.append(("narration", len(clips) + len(audio_inputs)))
+    if plan.music_audio:
+        cmd += ["-stream_loop", "-1", "-i", plan.music_audio]
+        audio_inputs.append(("music", len(clips) + len(audio_inputs)))
+
+    filters: list[str] = []
+    for i, _shot in enumerate(clips):
+        filters.append(
+            f"[{i}:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
+            f"crop={width}:{height},fps={fps},setsar=1,format=yuv420p[v{i}]"
+        )
+    concat_in = "".join(f"[v{i}]" for i in range(len(clips)))
+    filters.append(f"{concat_in}concat=n={len(clips)}:v=1:a=0[base]")
+    # Escape path for the subtitles filter.
+    sub = subtitle_file.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+    filters.append(f"[base]subtitles='{sub}'[vout]")
+
+    audio_map: list[str] = []
+    if audio_inputs:
+        parts = []
+        for kind, idx in audio_inputs:
+            vol = 1.0 if kind == "narration" else plan.music_volume
+            filters.append(f"[{idx}:a]volume={vol},aresample=48000[{kind}]")
+            parts.append(f"[{kind}]")
+        if len(parts) == 2:
+            filters.append(f"{''.join(parts)}amix=inputs=2:duration=first:dropout_transition=0[aout]")
+        else:
+            filters.append(f"{parts[0]}anull[aout]")
+        audio_map = ["-map", "[aout]", "-c:a", "aac", "-b:a", "160k"]
+
+    cmd += [
+        "-filter_complex", ";".join(filters),
+        "-map", "[vout]", *audio_map,
+        "-t", f"{plan.total_seconds:.3f}",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "18",
+        "-movflags", "+faststart", output,
+    ]
+    return cmd
+
+
+def command_to_string(cmd: list[str]) -> str:
+    return " ".join(shlex.quote(part) for part in cmd)
+
+
+def run_build(plan: EpisodePlan, subtitle_file: str, output: str,
+              dry_run: bool = True) -> str:
+    """Return the command string; only execute when dry_run is False."""
+    cmd = build_ffmpeg_command(plan, subtitle_file, output)
+    text = command_to_string(cmd)
+    if not dry_run:
+        subprocess.run(cmd, check=True)
+    return text

@@ -1,0 +1,118 @@
+# 早安电台视频工具包 · Morning Radio Toolkit
+
+把每天一条的「早安电台」短视频制作流程做成可复用的小工具：
+日期卡开场（公历 + 星期 + **核实过的农历**）→ 真实街景实拍蒙太奇 →
+结尾祝福 + 红花特写，约 22 秒，中英双语字幕，温柔钢琴垫底。
+
+A small toolkit that turns a daily "morning radio" short-video workflow
+into reusable code: date-card opening (Gregorian date, weekday, and a
+**verified Chinese lunar date**) → real street-footage montage → closing
+blessing with a red-flower close-up, ~22 seconds, bilingual subtitles,
+gentle piano under a natural narration.
+
+## 制作原则 / Production rules (baked into the code)
+
+- **农历必须核实**，不能从前一天往后数。转换算法覆盖 1900–2100，
+  并用黄历核对过：2026-12-05 十月廿七、12-08 十月三十、12-12 冬月初四。
+  *Always verify the lunar date; never count forward from yesterday's card.*
+- **文案每天换新**，主题按日轮换，相邻两天不重复。
+  *Fresh copy daily; themes rotate so consecutive days differ.*
+- **真实实拍，不要 AI 街景**；素材要高清原片，不放大凑数（会糊，QA 会拦）。
+  *Real filmed footage only, true HD originals — no upscaling into blur.*
+- **一句台词配一段画面**，画面内容要对得上台词。
+  *One shot per narration line, matched to what the line says.*
+- **旁白自然连贯**（像聊天，不是逐字读字幕），语速适中；
+  **字幕和旁白一字一句对得上**，中文在上、英文在下。
+  *Natural narration; subtitles match it word for word, Chinese above English.*
+- **横竖两版**：抖音横屏 1920×1080、TikTok 竖屏 1080×1920；
+  竖版从素材重新排版，不把横版硬裁小，日期卡和字幕不会被切掉。
+  *Horizontal and vertical layouts; vertical is re-laid-out from source.*
+- **先预览、确认后再发布**；现成素材拼的视频有被平台限流的风险，
+  自己拍的街景更稳妥。*Preview first; publish only after approval.*
+
+## 安装 / Install
+
+只需要 Python 3.10+ 和 ffmpeg（拼装视频时用）。无第三方依赖；
+可选 Pillow 用于渲染 PNG 日期卡。
+
+Requires Python 3.10+ and ffmpeg (for assembly). No third-party
+dependencies; Pillow is optional for PNG date cards.
+
+```bash
+git clone <this-repo>
+cd morning-radio-toolkit
+python3 -m morning_radio --help
+```
+
+## 快速开始 / Quickstart
+
+```bash
+# 1. 日期卡：公历 / 星期 / 农历
+python3 -m morning_radio date-card --date 2026-12-12
+# 12/12
+# 农历冬月初四
+# 星期六
+# 早安，今天是十二月十二日，星期六
+
+# 2. 生成一集计划（文案、镜头、时长、拍摄提示）
+python3 -m morning_radio plan --date 2026-12-12 --layout vertical \
+    --out examples/plan-2026-12-12-vertical.json
+
+# 3. 打印拍摄清单，照着拍街景（每段 3-4 秒，拿稳）
+python3 -m morning_radio checklist examples/plan-2026-12-12-vertical.json
+
+# 4. 把素材路径填进计划 JSON 后，生成双语字幕
+python3 -m morning_radio subtitles examples/plan-2026-12-12-vertical.json \
+    --format ass --out examples/subtitles-2026-12-12.ass
+
+# 5. 检查素材（缺素材 / 低清 / 时长不够都会报出来）
+python3 -m morning_radio check examples/plan-2026-12-12-vertical.json
+
+# 6. 拼装（默认 dry-run，只打印 ffmpeg 命令；确认后加 --run）
+python3 -m morning_radio build examples/plan-2026-12-12-vertical.json \
+    --subtitles examples/subtitles-2026-12-12.ass --out morning.mp4
+```
+
+## 作为库使用 / Library use
+
+```python
+from datetime import date
+from morning_radio import make_date_card, make_plan, solar_to_lunar
+
+print(solar_to_lunar(date(2026, 12, 12)))   # 冬月初四
+print(make_date_card(date(2026, 12, 12)).greeting_zh)
+plan = make_plan(date(2026, 12, 12), layout="vertical")
+print(plan.to_json())
+```
+
+## 项目结构 / Layout
+
+```
+morning_radio/
+  lunar.py         农历转换（1900-2100，黄历核对）
+  datecard.py      日期卡数据与渲染
+  copywriting.py   每日文案主题轮换
+  subtitles.py     双语字幕时间轴（SRT / ASS）
+  plan.py          一集计划（JSON）与校验
+  ffmpeg_build.py  ffmpeg 拼装命令生成（dry-run 默认）
+  qa.py            素材检查（ffprobe 分辨率/时长）与拍摄清单
+  cli.py           命令行入口
+examples/          示例计划与字幕
+tests/             单元测试（python3 -m unittest discover -s tests）
+```
+
+## 测试 / Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+## 说明 / Notes
+
+- 字幕时间轴默认按台词字数估算；正式发布前请对着真实旁白音频再核一遍。
+- 本工具不负责发布到任何平台；发布前请确认账号、时间和可见范围。
+- 素材、音乐请使用自己拍摄或有授权的内容。
+
+## License
+
+MIT — see [LICENSE](LICENSE).

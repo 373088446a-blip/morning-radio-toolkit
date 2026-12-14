@@ -1,0 +1,98 @@
+"""Episode plan: the single source of truth for one day's video."""
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass, field
+from datetime import date
+
+from .copywriting import generate_copy
+from .datecard import make_date_card
+from .subtitles import build_cues
+
+LAYOUTS = {
+    "horizontal": (1920, 1080),  # Douyin 横屏
+    "vertical": (1080, 1920),    # TikTok / Douyin 竖屏 9:16
+}
+
+
+@dataclass
+class Shot:
+    line_zh: str
+    line_en: str
+    footage: str = ""        # path to real filmed/stock clip for THIS line
+    shot_hint: str = ""
+    duration: float = 0.0    # filled from subtitle timing
+
+
+@dataclass
+class EpisodePlan:
+    day: str
+    theme: str
+    layout: str = "horizontal"
+    total_seconds: float = 22.0
+    date_card: dict = field(default_factory=dict)
+    shots: list[Shot] = field(default_factory=list)
+    narration_audio: str = ""   # natural narration, moderate pace
+    music_audio: str = ""       # gentle piano, kept under the voice
+    music_volume: float = 0.18
+
+    @property
+    def size(self) -> tuple[int, int]:
+        return LAYOUTS[self.layout]
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    def to_json(self) -> str:
+        return json.dumps(self.to_dict(), ensure_ascii=False, indent=2)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "EpisodePlan":
+        shots = [Shot(**s) for s in data.pop("shots", [])]
+        return cls(shots=shots, **data)
+
+    @classmethod
+    def from_json(cls, text: str) -> "EpisodePlan":
+        return cls.from_dict(json.loads(text))
+
+
+def make_plan(d: date, layout: str = "horizontal", theme: str | None = None,
+              total_seconds: float = 22.0) -> EpisodePlan:
+    if layout not in LAYOUTS:
+        raise ValueError(f"layout must be one of {list(LAYOUTS)}")
+    copy = generate_copy(d, theme)
+    cues = build_cues([(l.zh, l.en) for l in copy.lines], total_seconds)
+    shots = [
+        Shot(line_zh=l.zh, line_en=l.en, shot_hint=l.shot_hint,
+             duration=round(c.end - c.start, 3))
+        for l, c in zip(copy.lines, cues)
+    ]
+    return EpisodePlan(
+        day=d.isoformat(), theme=copy.theme, layout=layout,
+        total_seconds=total_seconds,
+        date_card=make_date_card(d).to_dict(), shots=shots,
+    )
+
+
+def validate_plan(plan: EpisodePlan, narration_text: str | None = None) -> list[str]:
+    """Return a list of problems (empty == OK). Plain-language warnings."""
+    problems: list[str] = []
+    if plan.layout not in LAYOUTS:
+        problems.append(f"未知版式 {plan.layout!r}，应为 horizontal 或 vertical")
+    if not plan.shots:
+        problems.append("没有镜头：至少需要日期卡 + 街景 + 结尾祝福")
+    for i, shot in enumerate(plan.shots, 1):
+        if not shot.line_zh.strip():
+            problems.append(f"第{i}个镜头没有中文台词")
+        if not shot.line_en.strip():
+            problems.append(f"第{i}个镜头没有英文翻译（双语字幕要求中英都有）")
+        if i > 1 and not shot.footage:
+            problems.append(f"第{i}个镜头还没有素材：每句台词要配一段真实街景（{shot.shot_hint}）")
+    total = sum(s.duration for s in plan.shots)
+    if plan.shots and abs(total - plan.total_seconds) > 0.5:
+        problems.append(f"镜头总时长 {total:.1f}s 与目标 {plan.total_seconds:.0f}s 差太多")
+    if narration_text is not None:
+        subtitle_text = "".join(s.line_zh for s in plan.shots)
+        if subtitle_text.replace(" ", "") != narration_text.replace(" ", ""):
+            problems.append("字幕与旁白不一致：字幕必须和旁白一字一句对得上")
+    return problems
