@@ -157,3 +157,30 @@ class SpecialDayTest(unittest.TestCase):
         from morning_radio import special_day_note
         self.assertIsNone(special_day_note(date(2026, 12, 15)))
         self.assertEqual(make_plan(date(2026, 12, 15)).special_day_note, "")
+
+
+class NarrationAlignmentTest(unittest.TestCase):
+    def test_rescale_to_actual_audio(self):
+        from morning_radio.subtitles import rescale_durations
+        scaled = rescale_durations([5.0, 5.0, 12.0], 19.8)
+        self.assertAlmostEqual(sum(scaled), 19.8, places=3)
+        self.assertAlmostEqual(scaled[0], scaled[1], places=3)
+        with self.assertRaises(ValueError):
+            rescale_durations([1.0], 0)
+
+    def test_pace_guard(self):
+        plan = make_plan(date(2026, 12, 15), total_seconds=8.0)
+        for shot in plan.shots[1:]:
+            shot.footage = "clip.mp4"
+        self.assertTrue(any("太快" in p for p in validate_plan(plan)))
+        slow = make_plan(date(2026, 12, 15), total_seconds=60.0)
+        for shot in slow.shots[1:]:
+            shot.footage = "clip.mp4"
+        self.assertTrue(any("太慢" in p for p in validate_plan(slow)))
+
+    def test_ass_escapes_braces_and_newlines(self):
+        cues = build_cues([("早安{\\pos(0,0)}\n你好", "Hi {there}")], 4.0)
+        ass = to_ass(cues)
+        self.assertIn("\\{", ass)
+        self.assertIn("\\N", ass)
+        self.assertNotIn("早安{\\pos", ass)

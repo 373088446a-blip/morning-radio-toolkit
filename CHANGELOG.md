@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.2 — 2026-12-14
+
+- Narration alignment: `subtitles --audio-seconds <n>` rescales every cue
+  proportionally to the measured voice-track length, so subtitles end
+  exactly with the narration instead of drifting from the estimate.
+- Pace guard in `validate_plan`: warns when copy would need >5 or
+  <2.2 spoken characters/second for the target runtime (too rushed /
+  too much dead air for a morning-radio read).
+- ASS output now escapes `{`, `}` and newlines in cue text so a stray
+  brace can no longer inject an override tag or break an event line.
+
 ## 0.1.1 — 2026-12-14
 
 - Special-day guard: plans for national memorial days (e.g. Dec 13,

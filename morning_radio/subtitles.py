@@ -30,6 +30,37 @@ def estimate_durations(lines_zh: list[str], total_seconds: float = 22.0,
     return [round(d * scale, 3) for d in durations]
 
 
+def rescale_durations(durations: list[float], total_seconds: float) -> list[float]:
+    """Scale shot durations to the *actual* narration audio length.
+
+    Timing estimated from character count drifts from a real recording;
+    when the voice track is measured (e.g. with ffprobe), rescale every
+    cue proportionally so subtitles end exactly with the narration
+    instead of running ahead of or behind it.
+    """
+    if total_seconds <= 0:
+        raise ValueError("total_seconds must be positive")
+    if not durations or any(d <= 0 for d in durations):
+        raise ValueError("durations must all be positive")
+    scale = total_seconds / sum(durations)
+    scaled = [round(d * scale, 3) for d in durations]
+    # Absorb rounding drift into the last cue so the total is exact.
+    scaled[-1] = round(scaled[-1] + (total_seconds - sum(scaled)), 3)
+    return scaled
+
+
+def spoken_chars(text: str) -> int:
+    """Characters actually spoken (punctuation/space do not take time)."""
+    return sum(1 for ch in text if ch.isalnum())
+
+
+def narration_pace(lines_zh: list[str], total_seconds: float) -> float:
+    """Spoken Chinese characters per second at the given runtime."""
+    if total_seconds <= 0:
+        raise ValueError("total_seconds must be positive")
+    return sum(spoken_chars(s) for s in lines_zh) / total_seconds
+
+
 def build_cues(pairs: list[tuple[str, str]], total_seconds: float = 22.0,
                durations: list[float] | None = None,
                start_offset: float = 0.0) -> list[Cue]:
@@ -67,6 +98,12 @@ def to_srt(cues: list[Cue]) -> str:
     return "\n".join(blocks)
 
 
+def _ass_escape(text: str) -> str:
+    # Braces start ASS override tags and raw newlines break the event line.
+    return (text.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}")
+            .replace("\r\n", "\\N").replace("\n", "\\N"))
+
+
 def to_ass(cues: list[Cue], width: int = 1920, height: int = 1080) -> str:
     """ASS with Chinese (larger) above English (smaller), bottom-centred."""
     zh_size = max(36, height // 22)
@@ -88,6 +125,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     events = []
     for c in cues:
-        events.append(f"Dialogue: 0,{_ass_time(c.start)},{_ass_time(c.end)},ZH,,0,0,0,,{c.zh}")
-        events.append(f"Dialogue: 0,{_ass_time(c.start)},{_ass_time(c.end)},EN,,0,0,0,,{c.en}")
+        events.append(f"Dialogue: 0,{_ass_time(c.start)},{_ass_time(c.end)},ZH,,0,0,0,,{_ass_escape(c.zh)}")
+        events.append(f"Dialogue: 0,{_ass_time(c.start)},{_ass_time(c.end)},EN,,0,0,0,,{_ass_escape(c.en)}")
     return header + "\n".join(events) + "\n"

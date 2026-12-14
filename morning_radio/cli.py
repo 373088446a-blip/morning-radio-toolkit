@@ -11,7 +11,7 @@ from .datecard import make_date_card, render_date_card_text
 from .ffmpeg_build import run_build
 from .plan import EpisodePlan, make_plan, validate_plan
 from .qa import check_footage, filming_checklist
-from .subtitles import build_cues, to_ass, to_srt
+from .subtitles import build_cues, rescale_durations, to_ass, to_srt
 
 
 def _parse_date(text: str | None) -> date:
@@ -39,6 +39,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("subtitles", help="由计划生成双语字幕 SRT/ASS")
     p.add_argument("plan_file", help="plan 命令生成的 JSON")
     p.add_argument("--format", choices=["srt", "ass"], default="ass")
+    p.add_argument("--audio-seconds", type=float,
+                   help="真实旁白音频时长（秒）：字幕按比例对齐到旁白结尾")
     p.add_argument("--out", help="写入文件，默认打印到终端")
 
     p = sub.add_parser("check", help="检查计划与素材（缺素材/低清/时长）")
@@ -74,10 +76,13 @@ def main(argv: list[str] | None = None) -> int:
     plan = EpisodePlan.from_json(Path(args.plan_file).read_text(encoding="utf-8"))
 
     if args.command == "subtitles":
+        durations = [s.duration for s in plan.shots]
+        if args.audio_seconds:
+            durations = rescale_durations(durations, args.audio_seconds)
         cues = build_cues(
             [(s.line_zh, s.line_en) for s in plan.shots],
             plan.total_seconds,
-            durations=[s.duration for s in plan.shots],
+            durations=durations,
         )
         width, height = plan.size
         text = to_srt(cues) if args.format == "srt" else to_ass(cues, width, height)

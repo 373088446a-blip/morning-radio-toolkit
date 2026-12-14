@@ -8,7 +8,7 @@ from datetime import date
 from .copywriting import generate_copy
 from .datecard import make_date_card
 from .special_days import special_day_note
-from .subtitles import build_cues
+from .subtitles import build_cues, narration_pace
 
 LAYOUTS = {
     "horizontal": (1920, 1080),  # Douyin 横屏
@@ -93,6 +93,16 @@ def validate_plan(plan: EpisodePlan, narration_text: str | None = None) -> list[
             problems.append(f"第{i}个镜头没有英文翻译（双语字幕要求中英都有）")
         if i > 1 and not shot.footage:
             problems.append(f"第{i}个镜头还没有素材：每句台词要配一段真实街景（{shot.shot_hint}）")
+    if plan.shots and plan.total_seconds > 0:
+        pace = narration_pace([s.line_zh for s in plan.shots], plan.total_seconds)
+        if pace > 5.0:
+            problems.append(
+                f"旁白语速约 {pace:.1f} 字/秒，太快了：删减文案或延长总时长，"
+                "早安电台要适中、像聊天")
+        elif pace < 2.2:
+            problems.append(
+                f"旁白语速约 {pace:.1f} 字/秒，太慢了：会有大段空档，"
+                "补一句文案或缩短总时长")
     total = sum(s.duration for s in plan.shots)
     if plan.shots and abs(total - plan.total_seconds) > 0.5:
         problems.append(f"镜头总时长 {total:.1f}s 与目标 {plan.total_seconds:.0f}s 差太多")
