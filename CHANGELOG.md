@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1 — 2026-12-14
+
+- Special-day guard: plans for national memorial days (e.g. Dec 13,
+  南京大屠杀死难者国家公祭日) now carry a solemn-tone warning in the
+  plan JSON and in `validate_plan`, so a cheerful greeting is never
+  published on such a day by accident. Festival notes for 元旦/劳动节/国庆节.
+- Verified 2026-12-15 = 农历冬月初七 against an almanac; added
+  `examples/plan-2026-12-15.json`.
+
 ## 0.1.0 — 2026-12-13
 
 First release, extracted from a daily morning-radio video workflow.

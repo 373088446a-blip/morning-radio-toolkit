@@ -1,0 +1,50 @@
+{
+  "day": "2026-12-15",
+  "theme": "珍惜当下",
+  "layout": "horizontal",
+  "total_seconds": 22.0,
+  "date_card": {
+    "solar": "2026-12-15",
+    "month_day": "12/15",
+    "weekday_zh": "星期二",
+    "weekday_en": "Tuesday",
+    "lunar": "冬月初七",
+    "lunar_year": 2026,
+    "greeting_zh": "早安，今天是十二月十五日，星期二",
+    "greeting_en": "Good morning. Today is Tuesday, December 15."
+  },
+  "shots": [
+    {
+      "line_zh": "早安，今天是十二月十五日，星期二。",
+      "line_en": "Good morning. Today is Tuesday, December 15.",
+      "footage": "",
+      "shot_hint": "日期卡开场 / date card",
+      "duration": 5.268
+    },
+    {
+      "line_zh": "街边的早餐摊冒着热气，生活就是这样朴素。",
+      "line_en": "Steam rises from the breakfast stall; life is simple like this.",
+      "footage": "",
+      "shot_hint": "街景实拍，与台词对应",
+      "duration": 6.197
+    },
+    {
+      "line_zh": "给家人发一句问候，给自己一个微笑。",
+      "line_en": "Send your family a greeting, and give yourself a smile.",
+      "footage": "",
+      "shot_hint": "生活细节特写",
+      "duration": 5.268
+    },
+    {
+      "line_zh": "愿你今天的每一步，都走得踏实安稳。",
+      "line_en": "May every step you take today be steady and sure.",
+      "footage": "",
+      "shot_hint": "红花特写收尾 / red flower close-up",
+      "duration": 5.268
+    }
+  ],
+  "narration_audio": "",
+  "music_audio": "",
+  "music_volume": 0.18,
+  "special_day_note": ""
+}

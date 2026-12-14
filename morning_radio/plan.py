@@ -7,6 +7,7 @@ from datetime import date
 
 from .copywriting import generate_copy
 from .datecard import make_date_card
+from .special_days import special_day_note
 from .subtitles import build_cues
 
 LAYOUTS = {
@@ -35,6 +36,7 @@ class EpisodePlan:
     narration_audio: str = ""   # natural narration, moderate pace
     music_audio: str = ""       # gentle piano, kept under the voice
     music_volume: float = 0.18
+    special_day_note: str = ""  # memorial-day / festival warning, if any
 
     @property
     def size(self) -> tuple[int, int]:
@@ -71,12 +73,15 @@ def make_plan(d: date, layout: str = "horizontal", theme: str | None = None,
         day=d.isoformat(), theme=copy.theme, layout=layout,
         total_seconds=total_seconds,
         date_card=make_date_card(d).to_dict(), shots=shots,
+        special_day_note=special_day_note(d) or "",
     )
 
 
 def validate_plan(plan: EpisodePlan, narration_text: str | None = None) -> list[str]:
     """Return a list of problems (empty == OK). Plain-language warnings."""
     problems: list[str] = []
+    if plan.special_day_note.startswith("⚠"):
+        problems.append(plan.special_day_note)
     if plan.layout not in LAYOUTS:
         problems.append(f"未知版式 {plan.layout!r}，应为 horizontal 或 vertical")
     if not plan.shots:

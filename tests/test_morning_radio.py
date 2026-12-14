@@ -16,7 +16,7 @@ class LunarTest(unittest.TestCase):
         # cards were one day behind — these are the correct values.
         expected = {
             5: "十月廿七", 6: "十月廿八", 7: "十月廿九", 8: "十月三十",
-            12: "冬月初四", 13: "冬月初五",
+            12: "冬月初四", 13: "冬月初五", 15: "冬月初七",
         }
         for day, name in expected.items():
             self.assertEqual(str(solar_to_lunar(date(2026, 12, day))), name)
@@ -141,3 +141,19 @@ class QaTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class SpecialDayTest(unittest.TestCase):
+    def test_memorial_day_guard(self):
+        from morning_radio import special_day_note
+        note = special_day_note(date(2026, 12, 13))
+        self.assertIn("国家公祭日", note)
+        plan = make_plan(date(2026, 12, 13))
+        self.assertEqual(plan.special_day_note, note)
+        self.assertTrue(any("国家公祭日" in p for p in validate_plan(plan)))
+
+    def test_ordinary_day_has_no_note(self):
+        from morning_radio import special_day_note
+        self.assertIsNone(special_day_note(date(2026, 12, 15)))
+        self.assertEqual(make_plan(date(2026, 12, 15)).special_day_note, "")
