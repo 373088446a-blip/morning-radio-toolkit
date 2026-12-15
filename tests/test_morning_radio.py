@@ -184,3 +184,41 @@ class NarrationAlignmentTest(unittest.TestCase):
         self.assertIn("\\{", ass)
         self.assertIn("\\N", ass)
         self.assertNotIn("早安{\\pos", ass)
+
+
+class SolarTermTest(unittest.TestCase):
+    # Published 2026 term dates (Beijing), checked against almanac tables.
+    EXPECTED_2026 = [
+        (1, 5, "小寒"), (1, 20, "大寒"), (2, 4, "立春"), (2, 18, "雨水"),
+        (3, 5, "惊蛰"), (3, 20, "春分"), (4, 5, "清明"), (4, 20, "谷雨"),
+        (5, 5, "立夏"), (5, 21, "小满"), (6, 5, "芒种"), (6, 21, "夏至"),
+        (7, 7, "小暑"), (7, 23, "大暑"), (8, 7, "立秋"), (8, 23, "处暑"),
+        (9, 7, "白露"), (9, 23, "秋分"), (10, 8, "寒露"), (10, 23, "霜降"),
+        (11, 7, "立冬"), (11, 22, "小雪"), (12, 7, "大雪"), (12, 22, "冬至"),
+    ]
+
+    def test_all_2026_terms_match_almanac(self):
+        from morning_radio import solar_terms_in_year
+        got = [(d.month, d.day, t.name) for d, t in solar_terms_in_year(2026)]
+        self.assertEqual(got, self.EXPECTED_2026)
+
+    def test_term_on_and_next(self):
+        from morning_radio import next_solar_term, solar_term_on
+        self.assertEqual(solar_term_on(date(2026, 12, 22)).name, "冬至")
+        self.assertIsNone(solar_term_on(date(2026, 12, 15)))
+        when, term = next_solar_term(date(2026, 12, 15))
+        self.assertEqual((when, term.name), (date(2026, 12, 22), "冬至"))
+        # Year boundary: after 冬至 comes next year's 小寒.
+        when, term = next_solar_term(date(2026, 12, 31))
+        self.assertEqual((when, term.name), (date(2027, 1, 5), "小寒"))
+
+    def test_term_note_in_plan_and_qingming_solemn(self):
+        from morning_radio import special_day_note
+        note = special_day_note(date(2026, 12, 22))
+        self.assertIn("冬至", note)
+        self.assertIn("饺子", note)
+        self.assertEqual(make_plan(date(2026, 12, 22)).special_day_note, note)
+        # 清明 must be flagged solemn (⚠), and memorial days still win
+        # over a coinciding term (2026-07-07 is both 小暑 and 七七事变纪念日).
+        self.assertTrue(special_day_note(date(2026, 4, 5)).startswith("⚠"))
+        self.assertIn("七七事变", special_day_note(date(2026, 7, 7)))

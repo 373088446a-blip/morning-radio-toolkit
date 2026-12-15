@@ -1,0 +1,50 @@
+{
+  "day": "2026-12-22",
+  "theme": "珍惜当下",
+  "layout": "horizontal",
+  "total_seconds": 22.0,
+  "date_card": {
+    "solar": "2026-12-22",
+    "month_day": "12/22",
+    "weekday_zh": "星期二",
+    "weekday_en": "Tuesday",
+    "lunar": "冬月十四",
+    "lunar_year": 2026,
+    "greeting_zh": "早安，今天是十二月二十二日，星期二",
+    "greeting_en": "Good morning. Today is Tuesday, December 22."
+  },
+  "shots": [
+    {
+      "line_zh": "早安，今天是十二月二十二日，星期二。",
+      "line_en": "Good morning. Today is Tuesday, December 22.",
+      "footage": "",
+      "shot_hint": "日期卡开场 / date card",
+      "duration": 5.5
+    },
+    {
+      "line_zh": "街边的早餐摊冒着热气，生活就是这样朴素。",
+      "line_en": "Steam rises from the breakfast stall; life is simple like this.",
+      "footage": "",
+      "shot_hint": "街景实拍，与台词对应",
+      "duration": 6.111
+    },
+    {
+      "line_zh": "给家人发一句问候，给自己一个微笑。",
+      "line_en": "Send your family a greeting, and give yourself a smile.",
+      "footage": "",
+      "shot_hint": "生活细节特写",
+      "duration": 5.194
+    },
+    {
+      "line_zh": "愿你今天的每一步，都走得踏实安稳。",
+      "line_en": "May every step you take today be steady and sure.",
+      "footage": "",
+      "shot_hint": "红花特写收尾 / red flower close-up",
+      "duration": 5.194
+    }
+  ],
+  "narration_audio": "",
+  "music_audio": "",
+  "music_volume": 0.18,
+  "special_day_note": "今天是冬至（节气）。夜最长、昼最短，北方吃饺子南方吃汤圆，文案讲团圆和盼春。交节日期发布前对照黄历核对一遍。"
+}

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.3 — 2026-12-15
+
+- Solar terms (二十四节气): new `solar_terms.py` computes each term from
+  the Sun's apparent ecliptic longitude (Meeus low-precision, Beijing
+  time). All 24 term dates for 2026 verified against published almanac
+  tables (e.g. 大雪 12-07, 冬至 12-22). `solar_term_on`,
+  `solar_terms_in_year` and `next_solar_term` are exported.
+- Term days now carry a copy hint in the plan's `special_day_note`
+  (冬至: 饺子/汤圆、团圆盼春; 清明 flagged solemn like a memorial day;
+  memorial days still win when a term coincides, e.g. 小暑 on Jul 7).
+- Added `examples/plan-2026-12-22-dongzhi.json` (lunar 冬月十四).
+- Synced `pyproject.toml` version with the package (was stuck at 0.1.0).
+
 ## 0.1.2 — 2026-12-14
 
 - Narration alignment: `subtitles --audio-seconds <n>` rescales every cue

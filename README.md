@@ -95,6 +95,8 @@ morning_radio/
   subtitles.py     双语字幕时间轴（SRT / ASS）
   plan.py          一集计划（JSON）与校验
   ffmpeg_build.py  ffmpeg 拼装命令生成（dry-run 默认）
+  solar_terms.py   二十四节气（太阳黄经计算，北京时间）+ 每节气文案提示
+  special_days.py  特殊日守卫（公祭日/纪念日肃穆提醒、节日与节气提示）
   qa.py            素材检查（ffprobe 分辨率/时长）与拍摄清单
   cli.py           命令行入口
 examples/          示例计划与字幕
@@ -109,6 +111,7 @@ python3 -m unittest discover -s tests -v
 
 ## 说明 / Notes
 
+- 节气当天计划里会自动带文案提示（如冬至讲饺子团圆、清明肃穆缅怀）；节气按太阳黄经计算、北京时间定日，2026 年 24 个节气已与黄历表逐一核对，交节接近午夜时发布前再对照黄历。
 - 字幕时间轴默认按台词字数估算；量到真实旁白时长后，用 `subtitles --audio-seconds <秒>` 按比例对齐到旁白结尾。`check` 还会提醒语速过快（>5 字/秒）或过慢（<2.2 字/秒）。
 - 本工具不负责发布到任何平台；发布前请确认账号、时间和可见范围。
 - 素材、音乐请使用自己拍摄或有授权的内容。

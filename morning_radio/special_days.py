@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from datetime import date
 
+from .solar_terms import solar_term_on
+
 # (month, day) -> (name, guidance). Memorial days: solemn or skip.
 MEMORIAL_DAYS = {
     (7, 7): ("七七事变纪念日", "文案要肃穆，不要用欢快祝福和红花收尾；停更一天也可以。"),
@@ -36,4 +38,10 @@ def special_day_note(d: date) -> str | None:
     if key in FESTIVALS:
         name, guidance = FESTIVALS[key]
         return f"今天是{name}。{guidance}"
+    term = solar_term_on(d)
+    if term is not None:
+        # 清明 is both a term and a tomb-sweeping day: keep it solemn.
+        solemn = "⚠ " if term.name == "清明" else ""
+        return (f"{solemn}今天是{term.name}（节气）。{term.copy_hint}"
+                "交节日期发布前对照黄历核对一遍。")
     return None
