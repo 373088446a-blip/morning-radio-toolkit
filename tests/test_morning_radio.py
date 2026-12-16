@@ -222,3 +222,21 @@ class SolarTermTest(unittest.TestCase):
         # over a coinciding term (2026-07-07 is both 小暑 and 七七事变纪念日).
         self.assertTrue(special_day_note(date(2026, 4, 5)).startswith("⚠"))
         self.assertIn("七七事变", special_day_note(date(2026, 7, 7)))
+
+    def test_lunar_festivals_2026(self):
+        from morning_radio import special_day_note
+        # 2026 festival dates (Gregorian) verified against almanac tables.
+        for d, name in [
+            (date(2026, 1, 26), "腊八节"),
+            (date(2026, 2, 16), "除夕"),      # 腊月廿九: short 腊月 year
+            (date(2026, 2, 17), "春节"),
+            (date(2026, 3, 3), "元宵节"),
+            (date(2026, 6, 19), "端午节"),
+            (date(2026, 8, 19), "七夕"),
+            (date(2026, 9, 25), "中秋节"),
+            (date(2026, 10, 18), "重阳节"),
+        ]:
+            self.assertIn(name, special_day_note(d), d)
+        # An ordinary day stays quiet, and the plan carries the note.
+        self.assertIsNone(special_day_note(date(2026, 9, 24)))
+        self.assertIn("中秋节", make_plan(date(2026, 9, 25)).special_day_note)

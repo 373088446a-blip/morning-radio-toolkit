@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.4 — 2026-12-16
+
+- Traditional lunar festivals: 春节/元宵节/端午节/七夕/中秋节/重阳节/
+  腊八节 now carry a themed copy hint in the plan's
+  `special_day_note`, matched through the lunar conversion (they move
+  every year; leap months never count). 除夕 is detected as the last
+  day of 腊月 (29th or 30th), so short-腊月 years are handled.
+  2026 dates verified (春节 02-17, 中秋 09-25, 除夕 02-16 腊月廿九).
+  Memorial days still win over any coinciding festival or term.
+
 ## 0.1.3 — 2026-12-15
 
 - Solar terms (二十四节气): new `solar_terms.py` computes each term from
