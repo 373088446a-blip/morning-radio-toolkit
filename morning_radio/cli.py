@@ -7,6 +7,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from .copywriting import freshness_warnings
 from .datecard import make_date_card, render_date_card_text
 from .ffmpeg_build import run_build
 from .plan import EpisodePlan, make_plan, validate_plan
@@ -48,6 +49,11 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("checklist", help="打印拍摄清单")
     p.add_argument("plan_file")
+
+    p = sub.add_parser("freshness", help="检查今日文案与旧计划是否太像")
+    p.add_argument("plan_file")
+    p.add_argument("--against", nargs="+", required=True,
+                   help="旧计划 JSON，可多个")
 
     p = sub.add_parser("build", help="拼装视频（默认 dry-run，只打印 ffmpeg 命令）")
     p.add_argument("plan_file")
@@ -107,6 +113,21 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "checklist":
         print(filming_checklist(plan))
+        return 0
+
+    if args.command == "freshness":
+        today = "".join(s.line_zh for s in plan.shots)
+        recent = []
+        for f in args.against:
+            old = EpisodePlan.from_json(Path(f).read_text(encoding="utf-8"))
+            recent.append("".join(s.line_zh for s in old.shots))
+        warnings = freshness_warnings(today, recent)
+        if warnings:
+            print("文案不够新：")
+            for w in warnings:
+                print(f"  - {w}")
+            return 1
+        print("文案新鲜度检查通过：与旧计划不重复。")
         return 0
 
     if args.command == "build":

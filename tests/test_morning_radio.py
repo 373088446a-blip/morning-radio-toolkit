@@ -240,3 +240,16 @@ class SolarTermTest(unittest.TestCase):
         # An ordinary day stays quiet, and the plan carries the note.
         self.assertIsNone(special_day_note(date(2026, 9, 24)))
         self.assertIn("中秋节", make_plan(date(2026, 9, 25)).special_day_note)
+
+
+class TestFreshness(unittest.TestCase):
+    def test_identical_copy_is_flagged(self):
+        from morning_radio.copywriting import freshness_warnings
+        text = "早安，今天是十二月十七日，星期四。把脚步放慢一点。"
+        self.assertTrue(freshness_warnings(text, [text]))
+
+    def test_different_copy_passes(self):
+        from morning_radio.copywriting import freshness_warnings
+        a = "清晨的光落在肩上，昨天的烦恼就留在昨天吧。"
+        b = "街边的早餐摊冒着热气，给家人发一句问候。"
+        self.assertEqual(freshness_warnings(a, [b]), [])

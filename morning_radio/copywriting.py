@@ -92,3 +92,33 @@ def generate_copy(d: date, theme: str | None = None) -> DailyCopy:
     for i, (zh, en) in enumerate(body):
         lines.append(CopyLine(zh, en, hints[min(i, len(hints) - 1)]))
     return DailyCopy(day=d.isoformat(), theme=name, lines=tuple(lines))
+
+
+def _bigrams(text: str) -> set[str]:
+    cleaned = "".join(ch for ch in text if ch.isalnum())
+    return {cleaned[i:i + 2] for i in range(len(cleaned) - 1)}
+
+
+def copy_similarity(a: str, b: str) -> float:
+    """Character-bigram Jaccard similarity, 0..1 (works for Chinese copy)."""
+    sa, sb = _bigrams(a), _bigrams(b)
+    if not sa or not sb:
+        return 0.0
+    return len(sa & sb) / len(sa | sb)
+
+
+def freshness_warnings(today_zh: str, recent_zh: list[str],
+                       threshold: float = 0.35) -> list[str]:
+    """Warn when today's narration is too close to a recent episode's.
+
+    Daily copy must be fresh; reusing yesterday's lines is the fastest
+    way to look like a batch-produced account.
+    """
+    warnings = []
+    for i, old in enumerate(recent_zh):
+        sim = copy_similarity(today_zh, old)
+        if sim >= threshold:
+            warnings.append(
+                f"文案与第 {i + 1} 个旧计划相似度 {sim:.0%}，"
+                f"超过 {threshold:.0%}，建议换文案")
+    return warnings

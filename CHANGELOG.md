@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.5 — 2026-12-17
+
+- Copy freshness check: new `freshness` CLI command compares today's
+  narration against recent episode plans (character-bigram similarity,
+  works for Chinese) and warns above 35% overlap, so daily copy does
+  not quietly repeat yesterday's lines.
+
 ## 0.1.4 — 2026-12-16
 
 - Traditional lunar festivals: 春节/元宵节/端午节/七夕/中秋节/重阳节/
