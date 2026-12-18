@@ -78,3 +78,34 @@ def filming_checklist(plan: EpisodePlan) -> str:
     for i, shot in enumerate(plan.shots, 1):
         lines.append(f"{i}. [{shot.duration:.1f}s] {shot.line_zh} —— {shot.shot_hint}")
     return "\n".join(lines)
+
+
+def safe_area_rect(width: int, height: int) -> tuple[int, int, int, int]:
+    """Text-safe rectangle (x, y, w, h) inside platform UI overlays.
+
+    Short-video players cover the right edge (like/comment rail) and the
+    bottom (author name + caption). Keep burned-in text inside this rect
+    or the platform UI will hide it. Margins scale with frame size:
+    right 17%, bottom 21%, left/top 4%/3%.
+    """
+    left = round(width * 0.04)
+    top = round(height * 0.03)
+    right = round(width * 0.17)
+    bottom = round(height * 0.21)
+    return left, top, width - left - right, height - top - bottom
+
+
+def check_text_box(width: int, height: int, box: tuple[int, int, int, int]) -> list[str]:
+    """Warn when a text box (x, y, w, h) sticks out of the safe area."""
+    sx, sy, sw, sh = safe_area_rect(width, height)
+    x, y, w, h = box
+    problems = []
+    if x < sx:
+        problems.append(f"文字框左边 {x}px 超出安全区（应 ≥{sx}px）")
+    if y < sy:
+        problems.append(f"文字框顶部 {y}px 超出安全区（应 ≥{sy}px）")
+    if x + w > sx + sw:
+        problems.append("文字框右边会被点赞/评论栏盖住，往左收")
+    if y + h > sy + sh:
+        problems.append("文字框底部会被作者名和文案盖住，往上收")
+    return problems

@@ -5,7 +5,7 @@ from .plan import EpisodePlan, make_plan, validate_plan
 from .solar_terms import SolarTerm, next_solar_term, solar_term_on, solar_terms_in_year
 from .special_days import special_day_note
 
-__version__ = "0.1.5"
+__version__ = "0.1.6"
 __all__ = [
     "DateCard", "make_date_card",
     "LunarDate", "solar_to_lunar",

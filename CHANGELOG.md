@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.6 — 2026-12-18
+
+- Platform safe-area check: `safe_area_rect` / `check_text_box` in
+  `morning_radio.qa` keep burned-in text clear of the short-video
+  player's right like/comment rail and bottom author/caption block,
+  so subtitles and screenshot text are not hidden by platform UI.
+
 ## 0.1.5 — 2026-12-17
 
 - Copy freshness check: new `freshness` CLI command compares today's

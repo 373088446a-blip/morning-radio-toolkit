@@ -253,3 +253,15 @@ class TestFreshness(unittest.TestCase):
         a = "清晨的光落在肩上，昨天的烦恼就留在昨天吧。"
         b = "街边的早餐摊冒着热气，给家人发一句问候。"
         self.assertEqual(freshness_warnings(a, [b]), [])
+
+
+class SafeAreaTest(unittest.TestCase):
+    def test_vertical_safe_area(self):
+        from morning_radio.qa import safe_area_rect, check_text_box
+        x, y, w, h = safe_area_rect(1080, 1920)
+        self.assertEqual((x, y), (43, 58))
+        self.assertLess(x + w, 1080 - 150)   # clear of the like rail
+        self.assertLess(y + h, 1920 - 350)   # clear of the caption block
+        self.assertEqual(check_text_box(1080, 1920, (60, 300, 800, 1200)), [])
+        self.assertTrue(check_text_box(1080, 1920, (40, 300, 1000, 1200)))
+        self.assertTrue(check_text_box(1080, 1920, (60, 900, 800, 900)))
