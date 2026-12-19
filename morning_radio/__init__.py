@@ -1,13 +1,13 @@
 """Morning-radio video toolkit / 早安电台视频工具包."""
-from .datecard import DateCard, make_date_card
+from .datecard import DateCard, date_card_layout, make_date_card, render_date_card_png
 from .lunar import LunarDate, solar_to_lunar
 from .plan import EpisodePlan, make_plan, validate_plan
 from .solar_terms import SolarTerm, next_solar_term, solar_term_on, solar_terms_in_year
 from .special_days import special_day_note
 
-__version__ = "0.1.6"
+__version__ = "0.1.7"
 __all__ = [
-    "DateCard", "make_date_card",
+    "DateCard", "make_date_card", "date_card_layout", "render_date_card_png",
     "LunarDate", "solar_to_lunar",
     "EpisodePlan", "make_plan", "validate_plan", "special_day_note",
     "SolarTerm", "solar_term_on", "solar_terms_in_year", "next_solar_term",

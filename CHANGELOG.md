@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.7 — 2026-12-19
+
+- Date-card PNG fixed: it used DejaVu, which has no Chinese glyphs, so
+  农历/星期 rendered as tofu boxes. It now searches for a CJK-capable
+  font (Noto Sans CJK / WenQuanYi / PingFang / Microsoft YaHei;
+  `MORNING_RADIO_FONT` overrides), draws the bilingual greeting as well
+  as month/day + lunar + weekday, centres every line inside the
+  platform safe area (clear of the right like rail and bottom caption),
+  and shrinks a line to fit the safe width. New pure
+  `date_card_layout()` is testable without Pillow, and the CLI gained
+  `date-card --png <path> [--layout vertical]`.
+
 ## 0.1.6 — 2026-12-18
 
 - Platform safe-area check: `safe_area_rect` / `check_text_box` in

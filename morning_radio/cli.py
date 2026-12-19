@@ -8,7 +8,7 @@ from datetime import date
 from pathlib import Path
 
 from .copywriting import freshness_warnings
-from .datecard import make_date_card, render_date_card_text
+from .datecard import make_date_card, render_date_card_png, render_date_card_text
 from .ffmpeg_build import run_build
 from .plan import EpisodePlan, make_plan, validate_plan
 from .qa import check_footage, filming_checklist
@@ -29,6 +29,9 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("date-card", help="生成日期卡数据（公历/星期/农历）")
     p.add_argument("--date", help="YYYY-MM-DD，默认今天")
     p.add_argument("--json", action="store_true", help="输出 JSON")
+    p.add_argument("--png", help="渲染 PNG 日期卡到此路径（需要 Pillow）")
+    p.add_argument("--layout", choices=["horizontal", "vertical"],
+                   default="horizontal", help="PNG 尺寸：横屏1920x1080 / 竖屏1080x1920")
 
     p = sub.add_parser("plan", help="生成一集的完整计划 JSON")
     p.add_argument("--date", help="YYYY-MM-DD，默认今天")
@@ -65,6 +68,15 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "date-card":
         card = make_date_card(_parse_date(args.date))
+        if args.png:
+            size = (1920, 1080) if args.layout == "horizontal" else (1080, 1920)
+            try:
+                render_date_card_png(card, args.png, size=size)
+            except RuntimeError as exc:
+                print(str(exc), file=sys.stderr)
+                return 1
+            print(f"已写入 {args.png}（{size[0]}x{size[1]}）")
+            return 0
         print(json.dumps(card.to_dict(), ensure_ascii=False, indent=2)
               if args.json else render_date_card_text(card))
         return 0

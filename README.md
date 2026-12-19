@@ -54,6 +54,9 @@ python3 -m morning_radio date-card --date 2026-12-12
 # 星期六
 # 早安，今天是十二月十二日，星期六
 
+# 1b. 渲染 PNG 日期卡（需要 Pillow；竖版加 --layout vertical）
+python3 -m morning_radio date-card --date 2026-12-12 --png date-card.png
+
 # 2. 生成一集计划（文案、镜头、时长、拍摄提示）
 python3 -m morning_radio plan --date 2026-12-12 --layout vertical \
     --out examples/plan-2026-12-12-vertical.json
@@ -113,6 +116,7 @@ python3 -m unittest discover -s tests -v
 
 - 节气当天计划里会自动带文案提示（如冬至讲饺子团圆、清明肃穆缅怀）；节气按太阳黄经计算、北京时间定日，2026 年 24 个节气已与黄历表逐一核对，交节接近午夜时发布前再对照黄历。
 - 字幕时间轴默认按台词字数估算；量到真实旁白时长后，用 `subtitles --audio-seconds <秒>` 按比例对齐到旁白结尾。`check` 还会提醒语速过快（>5 字/秒）或过慢（<2.2 字/秒）。
+- PNG 日期卡自动找带中文字形的字体（找不到时可用环境变量 `MORNING_RADIO_FONT` 指定字体文件），文字居中在平台安全区内，不会被右侧点赞栏和底部文案盖住。
 - 本工具不负责发布到任何平台；发布前请确认账号、时间和可见范围。
 - 素材、音乐请使用自己拍摄或有授权的内容。
 

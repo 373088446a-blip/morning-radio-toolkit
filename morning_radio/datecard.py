@@ -1,8 +1,10 @@
 """Date-card data for the opening frame of a morning-radio video."""
 from __future__ import annotations
 
+import os
 from dataclasses import asdict, dataclass
 from datetime import date
+from pathlib import Path
 
 from .lunar import LunarDate, solar_to_lunar
 
@@ -61,9 +63,80 @@ def render_date_card_text(card: DateCard) -> str:
     ])
 
 
-def render_date_card_png(card: DateCard, out_path: str, size=(1920, 1080)) -> str:
-    """Render a simple PNG date card if Pillow is available.
+@dataclass(frozen=True)
+class DateCardLine:
+    text: str
+    font_px: int
+    color: tuple[int, int, int]
+    bold: bool
+    center_x: int
+    center_y: int
 
+
+def date_card_layout(card: DateCard, size=(1920, 1080)) -> list[DateCardLine]:
+    """Line positions for the PNG card, centred in the platform safe area.
+
+    Margins match ``morning_radio.qa.safe_area_rect`` (right 17% for the
+    like/comment rail, bottom 21% for author/caption, left 4%, top 3%),
+    so a vertical card is not centred under the player's UI. Kept pure
+    (no Pillow) so the layout is testable anywhere.
+    """
+    width, height = size
+    left, top = round(width * 0.04), round(height * 0.03)
+    safe_w = width - left - round(width * 0.17)
+    safe_h = height - top - round(height * 0.21)
+    base = min(width, height)
+    specs = [
+        (card.month_day, round(base * 0.20), (180, 40, 40), True),
+        (f"农历{card.lunar}  {card.weekday_zh}", round(base * 0.065), (60, 60, 60), False),
+        (card.greeting_zh, round(base * 0.05), (60, 60, 60), False),
+        (card.greeting_en, round(base * 0.038), (120, 120, 120), False),
+    ]
+    gap = round(base * 0.045)
+    total = sum(px for _, px, _, _ in specs) + gap * (len(specs) - 1)
+    y = top + (safe_h - total) // 2
+    lines = []
+    for text, px, color, bold in specs:
+        lines.append(DateCardLine(text, px, color, bold,
+                                  left + safe_w // 2, y + px // 2))
+        y += px + gap
+    return lines
+
+
+# Fonts with Chinese glyphs, in preference order. DejaVu (the old default)
+# has none, so 农历/星期 rendered as tofu boxes.
+_CJK_FONTS = [
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-{weight}.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-{weight}.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+    "/System/Library/Fonts/PingFang.ttc",
+    "C:/Windows/Fonts/msyh{bold_suffix}.ttc",
+    "C:/Windows/Fonts/simhei.ttf",
+]
+
+
+def find_cjk_font(bold: bool = False) -> str | None:
+    """First available font that can actually draw Chinese, or None.
+
+    ``MORNING_RADIO_FONT`` overrides the search (point it at any .ttf/.ttc).
+    """
+    override = os.environ.get("MORNING_RADIO_FONT")
+    if override:
+        return override if Path(override).exists() else None
+    for template in _CJK_FONTS:
+        path = template.format(weight="Bold" if bold else "Regular",
+                               bold_suffix="bd" if bold else "")
+        if Path(path).exists():
+            return path
+    return None
+
+
+def render_date_card_png(card: DateCard, out_path: str, size=(1920, 1080)) -> str:
+    """Render the PNG date card if Pillow is available.
+
+    Draws month/day, lunar date + weekday, and the bilingual greeting,
+    centred in the platform safe area with a CJK-capable font; each line
+    shrinks to fit the safe width instead of running under the UI rail.
     Raises RuntimeError with a clear message when Pillow is missing,
     so callers can fall back to text/ffmpeg drawtext instead.
     """
@@ -76,15 +149,21 @@ def render_date_card_png(card: DateCard, out_path: str, size=(1920, 1080)) -> st
         ) from exc
     img = Image.new("RGB", size, (250, 247, 240))
     draw = ImageDraw.Draw(img)
-    try:
-        big = ImageFont.truetype("DejaVuSans-Bold.ttf", size[1] // 5)
-        small = ImageFont.truetype("DejaVuSans.ttf", size[1] // 14)
-    except OSError:  # pragma: no cover
-        big = small = ImageFont.load_default()
-    draw.text((size[0] // 2, size[1] // 3), card.month_day,
-              fill=(180, 40, 40), font=big, anchor="mm")
-    draw.text((size[0] // 2, size[1] // 2),
-              f"农历{card.lunar}  {card.weekday_zh}",
-              fill=(60, 60, 60), font=small, anchor="mm")
+    safe_w = size[0] - round(size[0] * 0.04) - round(size[0] * 0.17)
+    for line in date_card_layout(card, size):
+        font_path = find_cjk_font(line.bold)
+        px = line.font_px
+        while True:
+            try:
+                font = (ImageFont.truetype(font_path, px) if font_path
+                        else ImageFont.load_default())
+            except OSError:  # pragma: no cover
+                font = ImageFont.load_default()
+                break
+            if draw.textlength(line.text, font=font) <= safe_w or px <= 12:
+                break
+            px = max(12, int(px * 0.9))
+        draw.text((line.center_x, line.center_y), line.text,
+                  fill=line.color, font=font, anchor="mm")
     img.save(out_path)
     return out_path

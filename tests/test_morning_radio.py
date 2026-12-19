@@ -265,3 +265,46 @@ class SafeAreaTest(unittest.TestCase):
         self.assertEqual(check_text_box(1080, 1920, (60, 300, 800, 1200)), [])
         self.assertTrue(check_text_box(1080, 1920, (40, 300, 1000, 1200)))
         self.assertTrue(check_text_box(1080, 1920, (60, 900, 800, 900)))
+
+
+class DateCardPngTest(unittest.TestCase):
+    def test_layout_inside_safe_area_both_orientations(self):
+        from morning_radio.datecard import date_card_layout
+        from morning_radio.qa import safe_area_rect
+        card = make_date_card(date(2026, 12, 19))
+        for size in [(1920, 1080), (1080, 1920)]:
+            lines = date_card_layout(card, size)
+            texts = [line.text for line in lines]
+            self.assertIn("12/19", texts)
+            self.assertTrue(any("农历" in t and "星期六" in t for t in texts))
+            self.assertIn(card.greeting_zh, texts)
+            self.assertIn(card.greeting_en, texts)
+            sx, sy, sw, sh = safe_area_rect(*size)
+            for line in lines:
+                self.assertTrue(sx <= line.center_x <= sx + sw)
+                self.assertTrue(sy <= line.center_y <= sy + sh)
+
+    def test_font_override_and_missing_override(self):
+        import os
+        from unittest import mock
+        from morning_radio.datecard import find_cjk_font
+        with mock.patch.dict(os.environ, {"MORNING_RADIO_FONT": __file__}):
+            self.assertEqual(find_cjk_font(), __file__)
+        with mock.patch.dict(os.environ, {"MORNING_RADIO_FONT": "/no/such/font.ttf"}):
+            self.assertIsNone(find_cjk_font())
+
+    def test_render_png_when_pillow_available(self):
+        import tempfile
+        from pathlib import Path
+        try:
+            import PIL  # noqa: F401
+        except ImportError:
+            self.skipTest("Pillow not installed")
+        from morning_radio.datecard import render_date_card_png
+        card = make_date_card(date(2026, 12, 19))
+        with tempfile.TemporaryDirectory() as tmp:
+            out = str(Path(tmp) / "card.png")
+            self.assertEqual(render_date_card_png(card, out, size=(1080, 1920)), out)
+            from PIL import Image
+            with Image.open(out) as img:
+                self.assertEqual(img.size, (1080, 1920))
