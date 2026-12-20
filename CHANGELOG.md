@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.8 — 2026-12-20
+
+- ASS subtitles fixed for vertical video: font size scaled with frame
+  height, so 1080x1920 got 87px Chinese type and a 17-character line
+  ran ~1480px wide and was clipped (WrapStyle 2 never wraps), while
+  the bottom margins sat inside the player's author/caption block.
+  Type now scales with the short side, lines wrap to the platform
+  safe area (Chinese breaks after punctuation, English at word
+  boundaries; new exported `wrap_subtitle_text`), side margins clear
+  the right like rail, and the Chinese block sits above the tallest
+  English block. Example vertical ASS regenerated.
+
 ## 0.1.7 — 2026-12-19
 
 - Date-card PNG fixed: it used DejaVu, which has no Chinese glyphs, so

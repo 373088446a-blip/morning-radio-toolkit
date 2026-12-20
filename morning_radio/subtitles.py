@@ -6,6 +6,7 @@ durations are supplied; always re-check against the real narration audio.
 """
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass
 
 
@@ -98,6 +99,75 @@ def to_srt(cues: list[Cue]) -> str:
     return "\n".join(blocks)
 
 
+def _char_width(ch: str, font_px: int) -> float:
+    """Rough rendered width: CJK/fullwidth glyphs take a full em,
+    Latin about half. Deliberately a touch conservative so wrapped
+    lines stay inside the safe area in a real player."""
+    if ch == " ":
+        return font_px * 0.3
+    if unicodedata.east_asian_width(ch) in ("W", "F"):
+        return float(font_px)
+    return font_px * 0.55
+
+
+def text_width_px(text: str, font_px: int) -> float:
+    return sum(_char_width(ch, font_px) for ch in text)
+
+
+def wrap_subtitle_text(text: str, max_width_px: float, font_px: int) -> list[str]:
+    """Wrap one subtitle line to fit ``max_width_px`` at ``font_px``.
+
+    Chinese has no spaces, so it breaks between characters, preferring
+    to break just after punctuation; English breaks at word boundaries
+    (a single word longer than the line is hard-split as a last resort).
+    """
+    if max_width_px <= 0 or font_px <= 0:
+        raise ValueError("max_width_px and font_px must be positive")
+    if "\n" in text:  # explicit line breaks are kept, each part wrapped
+        lines: list[str] = []
+        for part in text.split("\n"):
+            lines.extend(wrap_subtitle_text(part, max_width_px, font_px))
+        return lines
+    text = text.strip()
+    if not text:
+        return [""]
+    if text_width_px(text, font_px) <= max_width_px:
+        return [text]
+    if " " in text and not any(
+            unicodedata.east_asian_width(ch) in ("W", "F") for ch in text):
+        lines, current = [], ""
+        for word in text.split(" "):
+            candidate = f"{current} {word}".strip()
+            if current and text_width_px(candidate, font_px) > max_width_px:
+                lines.append(current)
+                current = word
+            else:
+                current = candidate
+            while text_width_px(current, font_px) > max_width_px:
+                cut = max(1, int(max_width_px / (font_px * 0.55)))
+                lines.append(current[:cut])
+                current = current[cut:]
+        if current:
+            lines.append(current)
+        return lines
+    lines, current = [], ""
+    for ch in text:
+        if current and text_width_px(current + ch, font_px) > max_width_px:
+            # Prefer breaking after punctuation if one is near the end.
+            cut = len(current)
+            for i in range(len(current) - 1, max(len(current) - 6, 0), -1):
+                if current[i] in "，。、；：！？,.!?;:":
+                    cut = i + 1
+                    break
+            lines.append(current[:cut])
+            current = current[cut:] + ch
+        else:
+            current += ch
+    if current:
+        lines.append(current)
+    return lines
+
+
 def _ass_escape(text: str) -> str:
     # Braces start ASS override tags and raw newlines break the event line.
     return (text.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}")
@@ -105,9 +175,31 @@ def _ass_escape(text: str) -> str:
 
 
 def to_ass(cues: list[Cue], width: int = 1920, height: int = 1080) -> str:
-    """ASS with Chinese (larger) above English (smaller), bottom-centred."""
-    zh_size = max(36, height // 22)
-    en_size = max(24, height // 34)
+    """ASS with Chinese (larger) above English (smaller), bottom-centred.
+
+    Font size scales with the *short* side: scaling with height made
+    vertical (1080x1920) subtitles 87px, so a 17-character line ran
+    ~1480px wide and was clipped, and the bottom margins sat inside
+    the player's author/caption block. Lines are now wrapped to the
+    platform safe area (margins match ``qa.safe_area_rect``: left 4%,
+    right 17% for the like rail, bottom 21% for the caption), and the
+    Chinese block sits above the tallest English block so the two
+    never overlap or jump between cues.
+    """
+    short = min(width, height)
+    zh_size = max(36, short // 22)
+    en_size = max(24, short // 34)
+    margin_l = round(width * 0.04)
+    margin_r = round(width * 0.17)
+    safe_w = width - margin_l - margin_r
+    en_margin_v = round(height * 0.21) + round(short * 0.02)
+    wrapped = [
+        (wrap_subtitle_text(c.zh, safe_w, zh_size),
+         wrap_subtitle_text(c.en, safe_w, en_size))
+        for c in cues
+    ]
+    max_en_lines = max((len(en) for _, en in wrapped), default=1)
+    zh_margin_v = en_margin_v + round(max_en_lines * en_size * 1.25) + round(short * 0.015)
     header = f"""[Script Info]
 Title: Morning Radio bilingual subtitles
 ScriptType: v4.00+
@@ -117,14 +209,16 @@ WrapStyle: 2
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: ZH,Microsoft YaHei,{zh_size},&H00FFFFFF,&H000000FF,&H80000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,40,40,{height // 9},1
-Style: EN,Arial,{en_size},&H00E8E8E8,&H000000FF,&H80000000,&H64000000,0,0,0,0,100,100,0,0,1,2,1,2,40,40,{height // 22},1
+Style: ZH,Microsoft YaHei,{zh_size},&H00FFFFFF,&H000000FF,&H80000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,{margin_l},{margin_r},{zh_margin_v},1
+Style: EN,Arial,{en_size},&H00E8E8E8,&H000000FF,&H80000000,&H64000000,0,0,0,0,100,100,0,0,1,2,1,2,{margin_l},{margin_r},{en_margin_v},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     events = []
-    for c in cues:
-        events.append(f"Dialogue: 0,{_ass_time(c.start)},{_ass_time(c.end)},ZH,,0,0,0,,{_ass_escape(c.zh)}")
-        events.append(f"Dialogue: 0,{_ass_time(c.start)},{_ass_time(c.end)},EN,,0,0,0,,{_ass_escape(c.en)}")
+    for c, (zh_lines, en_lines) in zip(cues, wrapped):
+        zh = "\\N".join(_ass_escape(line) for line in zh_lines)
+        en = "\\N".join(_ass_escape(line) for line in en_lines)
+        events.append(f"Dialogue: 0,{_ass_time(c.start)},{_ass_time(c.end)},ZH,,0,0,0,,{zh}")
+        events.append(f"Dialogue: 0,{_ass_time(c.start)},{_ass_time(c.end)},EN,,0,0,0,,{en}")
     return header + "\n".join(events) + "\n"

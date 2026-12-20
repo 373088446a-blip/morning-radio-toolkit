@@ -308,3 +308,68 @@ class DateCardPngTest(unittest.TestCase):
             from PIL import Image
             with Image.open(out) as img:
                 self.assertEqual(img.size, (1080, 1920))
+
+
+class AssSafeAreaTest(unittest.TestCase):
+    """Vertical ASS used to overflow: 87px type, no wrapping, and
+    bottom margins inside the player's caption block."""
+
+    def _styles(self, ass):
+        styles = {}
+        for line in ass.splitlines():
+            if line.startswith("Style: "):
+                fields = line[len("Style: "):].split(",")
+                styles[fields[0]] = {
+                    "size": int(fields[2]),
+                    "margin_l": int(fields[19]),
+                    "margin_r": int(fields[20]),
+                    "margin_v": int(fields[21]),
+                }
+        return styles
+
+    def test_vertical_subtitles_fit_safe_area(self):
+        from morning_radio.qa import safe_area_rect
+        from morning_radio.subtitles import text_width_px
+        plan = make_plan(date(2026, 12, 20), layout="vertical")
+        cues = build_cues([(s.line_zh, s.line_en) for s in plan.shots], 22.0)
+        ass = to_ass(cues, 1080, 1920)
+        styles = self._styles(ass)
+        # Font scales with the short side, not the 1920 height.
+        self.assertEqual(styles["ZH"]["size"], 1080 // 22)
+        self.assertEqual(styles["EN"]["size"], 1080 // 34)
+        sx, sy, sw, sh = safe_area_rect(1080, 1920)
+        for style in styles.values():
+            self.assertGreaterEqual(style["margin_l"], sx)
+            self.assertGreaterEqual(1080 - style["margin_r"], sx + sw)
+            # Bottom of the block clears the caption area.
+            self.assertLessEqual(1920 - style["margin_v"], sy + sh)
+        # Chinese sits above the English block.
+        self.assertGreater(styles["ZH"]["margin_v"], styles["EN"]["margin_v"])
+        # Every rendered line fits the safe width.
+        for line in ass.splitlines():
+            if not line.startswith("Dialogue:"):
+                continue
+            style_name = line.split(",")[3]
+            text = line.split(",", 9)[9]
+            for part in text.split("\\N"):
+                self.assertLessEqual(
+                    text_width_px(part, styles[style_name]["size"]), sw, part)
+
+    def test_wrap_chinese_at_punctuation_and_english_at_words(self):
+        from morning_radio.subtitles import wrap_subtitle_text
+        zh = wrap_subtitle_text("把脚步放慢一点，看看身边的风景。", 49 * 9, 49)
+        self.assertEqual(zh, ["把脚步放慢一点，", "看看身边的风景。"])
+        en = wrap_subtitle_text(
+            "Slow your steps a little, and look at the view around you.",
+            31 * 12, 31)
+        self.assertGreater(len(en), 1)
+        self.assertEqual(" ".join(en),
+                         "Slow your steps a little, and look at the view around you.")
+        with self.assertRaises(ValueError):
+            wrap_subtitle_text("早安", 0, 49)
+
+    def test_horizontal_font_unchanged(self):
+        ass = to_ass(build_cues([("早安。", "Good morning.")], 4.0), 1920, 1080)
+        styles = self._styles(ass)
+        self.assertEqual(styles["ZH"]["size"], 1080 // 22)
+        self.assertIn("早安。", ass)
