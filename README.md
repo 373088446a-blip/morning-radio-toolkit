@@ -100,7 +100,7 @@ morning_radio/
   ffmpeg_build.py  ffmpeg 拼装命令生成（dry-run 默认）
   solar_terms.py   二十四节气（太阳黄经计算，北京时间）+ 每节气文案提示
   special_days.py  特殊日守卫（公祭日/纪念日肃穆提醒、节日与节气提示）
-  qa.py            素材检查（ffprobe 分辨率/时长）与拍摄清单
+  qa.py            素材检查（ffprobe 分辨率/时长，含手机旋转元数据）与拍摄清单
   cli.py           命令行入口
 examples/          示例计划与字幕
 tests/             单元测试（python3 -m unittest discover -s tests）

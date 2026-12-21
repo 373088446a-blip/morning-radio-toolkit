@@ -20,26 +20,50 @@ from .plan import EpisodePlan
 @dataclass(frozen=True)
 class ClipInfo:
     path: str
+    # Displayed dimensions: already swapped for 90/270-degree rotation,
+    # so a vertical phone clip reports 1080x1920, not its stored 1920x1080.
     width: int
     height: int
     duration: float
     fps: float
+    rotation: int = 0
+
+
+def _stream_rotation(stream: dict) -> int:
+    """Rotation in degrees from Display Matrix side data or legacy tag."""
+    for side in stream.get("side_data_list", []):
+        if "rotation" in side:
+            return int(round(float(side["rotation"]))) % 360
+    tag = stream.get("tags", {}).get("rotate")
+    return int(float(tag)) % 360 if tag is not None else 0
+
+
+def parse_probe_json(data: dict, path: str) -> ClipInfo:
+    """Turn ffprobe JSON into ClipInfo (pure, so it is testable)."""
+    stream = data["streams"][0]
+    width, height = int(stream["width"]), int(stream["height"])
+    rotation = _stream_rotation(stream)
+    if rotation % 180 == 90:
+        width, height = height, width
+    fps = 0.0
+    for key in ("avg_frame_rate", "r_frame_rate"):
+        num, _, den = str(stream.get(key, "0/1")).partition("/")
+        if float(den or 1) and float(num):
+            fps = float(num) / float(den or 1)
+            break
+    return ClipInfo(path, width, height,
+                    float(data["format"]["duration"]), round(fps, 2),
+                    rotation)
 
 
 def probe_clip(path: str) -> ClipInfo:
     """Read clip metadata with ffprobe (JSON output)."""
     out = subprocess.run(
         ["ffprobe", "-v", "error", "-select_streams", "v:0",
-         "-show_entries", "stream=width,height,r_frame_rate:format=duration",
-         "-of", "json", path],
+         "-show_streams", "-show_format", "-of", "json", path],
         capture_output=True, text=True, check=True,
     )
-    data = json.loads(out.stdout)
-    stream = data["streams"][0]
-    num, _, den = stream.get("r_frame_rate", "0/1").partition("/")
-    fps = float(num) / float(den or 1) if float(den or 1) else 0.0
-    return ClipInfo(path, int(stream["width"]), int(stream["height"]),
-                    float(data["format"]["duration"]), round(fps, 2))
+    return parse_probe_json(json.loads(out.stdout), path)
 
 
 def check_footage(plan: EpisodePlan, probe=probe_clip) -> list[str]:

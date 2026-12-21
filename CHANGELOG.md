@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.9 — 2026-12-21
+
+- Footage QA now reads phone rotation metadata: phones store vertical
+  video as landscape pixels plus a Display Matrix rotation (older
+  Android uses a `rotate` tag), and ffprobe reported the stored size,
+  so a true 1080x1920 self-filmed clip failed a vertical plan's
+  resolution check while a rotated landscape clip could wrongly pass
+  a horizontal one. `ClipInfo` now carries displayed width/height and
+  `rotation`; parsing is split into pure `parse_probe_json`, and fps
+  prefers `avg_frame_rate` over the container timebase rate.
+
 ## 0.1.8 — 2026-12-20
 
 - ASS subtitles fixed for vertical video: font size scaled with frame

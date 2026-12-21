@@ -133,6 +133,30 @@ class QaTest(unittest.TestCase):
         self.assertTrue(any("不要放大" in p for p in problems))
         self.assertTrue(any("缺素材" in p for p in problems))
 
+    def test_rotated_phone_clip_reports_displayed_size(self):
+        # Phones store vertical video as landscape pixels plus a
+        # Display Matrix rotation; QA must judge the displayed size,
+        # or a true 1080x1920 clip fails a vertical plan (and a
+        # rotated landscape clip wrongly passes a horizontal one).
+        from morning_radio.qa import parse_probe_json
+        data = {"streams": [{
+            "width": 1920, "height": 1080,
+            "avg_frame_rate": "30000/1001", "r_frame_rate": "30/1",
+            "side_data_list": [
+                {"side_data_type": "Display Matrix", "rotation": -90}],
+        }], "format": {"duration": "3.5"}}
+        info = parse_probe_json(data, "phone.mp4")
+        self.assertEqual((info.width, info.height), (1080, 1920))
+        self.assertEqual(info.rotation, 270)
+        self.assertAlmostEqual(info.fps, 29.97, places=2)
+        # Legacy Android `rotate` tag, and 180 degrees keeps size.
+        data["streams"][0].pop("side_data_list")
+        data["streams"][0]["tags"] = {"rotate": "90"}
+        self.assertEqual(parse_probe_json(data, "old.mp4").width, 1080)
+        data["streams"][0]["tags"] = {"rotate": "180"}
+        info = parse_probe_json(data, "upside-down.mp4")
+        self.assertEqual((info.width, info.height), (1920, 1080))
+
     def test_checklist(self):
         text = filming_checklist(make_plan(date(2026, 12, 12), layout="vertical"))
         self.assertIn("竖屏 9:16", text)
