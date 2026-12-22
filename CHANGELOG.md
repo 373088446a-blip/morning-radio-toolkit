@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.10 — 2026-12-22
+
+- Copy themes expanded from 7 to 12 (added 平安是福/坚持热爱/善待自己/
+  脚踏实地/保持微笑, each with bilingual lines matched to filmable
+  street scenes). Exactly 7 themes locked the rotation to the
+  weekday: the same copy returned verbatim every Tuesday (95%
+  character-bigram similarity a week apart — above the freshness
+  check's own 35% warning threshold). 12 is not a multiple of 7, so
+  themes drift against the week and a theme returns on a different
+  weekday each cycle; worst pairwise similarity between theme bodies
+  is under 8%. New exported `THEME_NAMES`; CLI `plan --theme` now
+  validates against it.
+
 ## 0.1.9 — 2026-12-21
 
 - Footage QA now reads phone rotation metadata: phones store vertical

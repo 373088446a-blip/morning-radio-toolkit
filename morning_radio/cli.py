@@ -7,7 +7,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from .copywriting import freshness_warnings
+from .copywriting import THEME_NAMES, freshness_warnings
 from .datecard import make_date_card, render_date_card_png, render_date_card_text
 from .ffmpeg_build import run_build
 from .plan import EpisodePlan, make_plan, validate_plan
@@ -37,7 +37,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--date", help="YYYY-MM-DD，默认今天")
     p.add_argument("--layout", choices=["horizontal", "vertical"], default="horizontal",
                    help="horizontal=抖音横屏, vertical=TikTok竖屏9:16")
-    p.add_argument("--theme", help="文案主题，默认按日期轮换")
+    p.add_argument("--theme", choices=THEME_NAMES,
+                   help="文案主题，默认按日期轮换（12 个主题）")
     p.add_argument("--out", help="写入文件，默认打印到终端")
 
     p = sub.add_parser("subtitles", help="由计划生成双语字幕 SRT/ASS")

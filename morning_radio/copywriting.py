@@ -14,6 +14,12 @@ from datetime import date
 from .datecard import make_date_card
 
 # (theme, [(zh, en), ...]) — opening greeting is prepended automatically.
+# 12 themes, deliberately not a multiple of 7: with exactly 7 themes the
+# rotation locked to the weekday, so every Tuesday (say) repeated the
+# same copy verbatim (95% bigram similarity a week apart, which the
+# freshness check itself would flag). 12 keeps consecutive days fresh
+# and drifts against the week, so a theme returns on a different
+# weekday each cycle.
 _THEMES: list[tuple[str, list[tuple[str, str]]]] = [
     ("慢下来", [
         ("把脚步放慢一点，看看身边的风景。", "Slow your steps a little, and look at the view around you."),
@@ -50,6 +56,31 @@ _THEMES: list[tuple[str, list[tuple[str, str]]]] = [
         ("把目标写下来，一步一步去实现。", "Write your goal down, and reach it step by step."),
         ("愿你今天收获满满，不负时光。", "May your day be fruitful and worthy of the time."),
     ]),
+    ("平安是福", [
+        ("清晨的菜市场人来人往，日子热热闹闹。", "The morning market bustles with people; life is lively and warm."),
+        ("出门慢一点，路上注意安全。", "Take it easy heading out, and stay safe on the road."),
+        ("愿你和家人平安健康，笑口常开。", "May you and your family stay safe and healthy, and smile often."),
+    ]),
+    ("坚持热爱", [
+        ("喜欢的事，值得每天花一点时间。", "What you love is worth a little time every day."),
+        ("哪怕进步很小，也是在往前走。", "Even small progress is still moving forward."),
+        ("愿你的坚持，慢慢开出花来。", "May your persistence slowly blossom."),
+    ]),
+    ("善待自己", [
+        ("累了就歇一歇，不必事事硬撑。", "Rest when you are tired; you do not have to push through everything."),
+        ("给自己倒杯水，也给心情放个假。", "Pour yourself a glass of water, and give your mood a break too."),
+        ("愿你今天轻松一点，快乐一点。", "May today feel a little lighter and happier for you."),
+    ]),
+    ("脚踏实地", [
+        ("把今天的事做好，就是最好的准备。", "Doing today's work well is the best preparation."),
+        ("一步一个脚印，路自然越走越宽。", "One steady step at a time, and the road widens as you go."),
+        ("愿你的努力，都有回音。", "May all your efforts be answered."),
+    ]),
+    ("保持微笑", [
+        ("对迎面走来的人，轻轻点个头。", "Give a gentle nod to the people you pass."),
+        ("笑一笑，很多烦恼就没那么重了。", "Smile, and many worries feel less heavy."),
+        ("愿你的笑容，照亮这一整天。", "May your smile light up the whole day."),
+    ]),
 ]
 
 
@@ -71,6 +102,9 @@ class DailyCopy:
         return "".join(line.zh for line in self.lines)
 
 
+THEME_NAMES: tuple[str, ...] = tuple(name for name, _ in _THEMES)
+
+
 def theme_for_date(d: date) -> str:
     """Deterministic daily rotation; consecutive days never repeat."""
     return _THEMES[d.toordinal() % len(_THEMES)][0]
@@ -85,7 +119,7 @@ def generate_copy(d: date, theme: str | None = None) -> DailyCopy:
         if theme is not None and name == theme:
             chosen = (name, lines)
     if chosen is None:
-        raise ValueError(f"unknown theme {theme!r}; choices: {[n for n, _ in _THEMES]}")
+        raise ValueError(f"unknown theme {theme!r}; choices: {list(THEME_NAMES)}")
     name, body = chosen
     lines = [CopyLine(card.greeting_zh + "。", card.greeting_en, "日期卡开场 / date card")]
     hints = ["街景实拍，与台词对应", "生活细节特写", "红花特写收尾 / red flower close-up"]

@@ -15,7 +15,8 @@ gentle piano under a natural narration.
 - **农历必须核实**，不能从前一天往后数。转换算法覆盖 1900–2100，
   并用黄历核对过：2026-12-05 十月廿七、12-08 十月三十、12-12 冬月初四。
   *Always verify the lunar date; never count forward from yesterday's card.*
-- **文案每天换新**，主题按日轮换，相邻两天不重复。
+- **文案每天换新**，12 个主题按日轮换，相邻两天不重复；主题数不是 7 的倍数，
+  不会每周同一天重复同一套文案。
   *Fresh copy daily; themes rotate so consecutive days differ.*
 - **真实实拍，不要 AI 街景**；素材要高清原片，不放大凑数（会糊，QA 会拦）。
   *Real filmed footage only, true HD originals — no upscaling into blur.*

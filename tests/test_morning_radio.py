@@ -46,6 +46,36 @@ class CopyTest(unittest.TestCase):
         for a, b in zip(themes, themes[1:]):
             self.assertNotEqual(a, b)
 
+    def test_theme_library_not_locked_to_weekday(self):
+        # Exactly 7 themes locked the rotation to the weekday: the same
+        # copy returned verbatim every week (95% similar, which the
+        # freshness check itself flags). 12 themes drift against the week.
+        from datetime import timedelta
+        from morning_radio.copywriting import THEME_NAMES
+        self.assertEqual(len(THEME_NAMES), 12)
+        start = date(2026, 12, 22)
+        cycle = [theme_for_date(start + timedelta(days=i)) for i in range(12)]
+        self.assertEqual(sorted(cycle), sorted(THEME_NAMES))
+        for i in range(14):
+            day = start + timedelta(days=i)
+            self.assertNotEqual(theme_for_date(day),
+                                theme_for_date(day + timedelta(days=7)))
+
+    def test_every_theme_complete_and_distinct(self):
+        from itertools import combinations
+        from morning_radio.copywriting import THEME_NAMES, copy_similarity
+        bodies = {}
+        for name in THEME_NAMES:
+            copy = generate_copy(date(2026, 12, 22), theme=name)
+            self.assertEqual(len(copy.lines), 4, name)
+            for line in copy.lines:
+                self.assertTrue(line.zh.strip() and line.en.strip(), name)
+            bodies[name] = "".join(line.zh for line in copy.lines[1:])
+        for a, b in combinations(THEME_NAMES, 2):
+            # Below the freshness-warning threshold, so rotating themes
+            # never trips the copy-freshness check against each other.
+            self.assertLess(copy_similarity(bodies[a], bodies[b]), 0.35, (a, b))
+
     def test_copy_structure(self):
         copy = generate_copy(date(2026, 12, 12))
         self.assertTrue(copy.lines[0].zh.startswith("早安"))
