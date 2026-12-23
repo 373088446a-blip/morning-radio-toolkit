@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "morning-radio-toolkit"
-version = "0.1.10"
+version = "0.1.11"
 description = "Daily morning-radio short-video toolkit: verified lunar date cards, fresh copy, bilingual subtitles, ffmpeg assembly"
 readme = "README.md"
 requires-python = ">=3.10"

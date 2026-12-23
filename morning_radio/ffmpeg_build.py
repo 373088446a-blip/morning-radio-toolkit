@@ -13,19 +13,34 @@ from __future__ import annotations
 import shlex
 import subprocess
 
-from .plan import EpisodePlan
+from .plan import EpisodePlan, is_still_image
 
 
 def build_ffmpeg_command(plan: EpisodePlan, subtitle_file: str,
                          output: str = "morning-radio.mp4",
                          fps: int = 25) -> list[str]:
     width, height = plan.size
-    clips = [s for s in plan.shots if s.footage]
-    if not clips:
-        raise ValueError("plan has no footage clips; assign real footage to each shot first")
+    # Never silently drop a shot without footage: subtitles and narration
+    # are timed for every line, so a dropped shot shifts all later lines
+    # against the picture. Refuse and name the shots to fill in.
+    missing = [str(i) for i, s in enumerate(plan.shots, 1) if not s.footage]
+    if missing:
+        raise ValueError(
+            "shots " + ", ".join(missing) + " have no footage; assign a clip "
+            "(shot 1 may be the date-card PNG) to every shot before building")
+    bad_duration = [str(i) for i, s in enumerate(plan.shots, 1)
+                    if s.duration <= 0]
+    if bad_duration:
+        raise ValueError(
+            "shots " + ", ".join(bad_duration) + " have non-positive duration")
+    clips = plan.shots
 
     cmd: list[str] = ["ffmpeg", "-y"]
     for shot in clips:
+        if is_still_image(shot.footage):
+            # A still (e.g. the date-card PNG) is one frame; loop it or
+            # the concat gets a single frame instead of the shot length.
+            cmd += ["-loop", "1"]
         cmd += ["-t", f"{shot.duration:.3f}", "-i", shot.footage]
     audio_inputs = []
     if plan.narration_audio:

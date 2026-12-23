@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.11 — 2026-12-23
+
+- The date-card PNG can now actually open the video: a shot whose
+  footage is a still image (`.png/.jpg/.jpeg/.webp/.bmp`) is looped
+  (`-loop 1`) for the shot's duration at build time instead of
+  contributing a single frame, and footage QA size-checks it without
+  demanding a clip length (ffprobe may report no duration for a still).
+  New exported `is_still_image`.
+- Assembly no longer silently drops a shot with no footage: subtitles
+  and narration are timed for every line, so a dropped shot shifted
+  all later lines against the picture. `build` now refuses and names
+  the shots to fill in; `validate_plan`/`check` likewise flag a missing
+  opening visual (fill in the date-card PNG) and non-positive shot
+  durations. Verified end-to-end with ffmpeg: date-card PNG + 3 clips
+  assembled to exactly 22.0s at 1920x1080.
+
 ## 0.1.10 — 2026-12-22
 
 - Copy themes expanded from 7 to 12 (added 平安是福/坚持热爱/善待自己/

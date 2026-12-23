@@ -14,7 +14,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from .plan import EpisodePlan
+from .plan import EpisodePlan, is_still_image
 
 
 @dataclass(frozen=True)
@@ -51,8 +51,10 @@ def parse_probe_json(data: dict, path: str) -> ClipInfo:
         if float(den or 1) and float(num):
             fps = float(num) / float(den or 1)
             break
+    # Still images (date-card PNG) may report no format duration at all.
+    duration = data.get("format", {}).get("duration")
     return ClipInfo(path, width, height,
-                    float(data["format"]["duration"]), round(fps, 2),
+                    float(duration) if duration else 0.0, round(fps, 2),
                     rotation)
 
 
@@ -71,10 +73,9 @@ def check_footage(plan: EpisodePlan, probe=probe_clip) -> list[str]:
     width, height = plan.size
     problems: list[str] = []
     for i, shot in enumerate(plan.shots, 1):
-        if i == 1:
-            continue  # date-card opening
         if not shot.footage:
-            problems.append(f"第{i}镜头缺素材：{shot.line_zh}（{shot.shot_hint}）")
+            hint = ("填日期卡 PNG 或开场素材" if i == 1 else shot.shot_hint)
+            problems.append(f"第{i}镜头缺素材：{shot.line_zh}（{hint}）")
             continue
         if not Path(shot.footage).exists():
             problems.append(f"第{i}镜头素材不存在：{shot.footage}")
@@ -85,7 +86,9 @@ def check_footage(plan: EpisodePlan, probe=probe_clip) -> list[str]:
                 f"第{i}镜头素材只有 {info.width}x{info.height}，低于目标 {width}x{height}："
                 "不要放大凑数，会糊，换高清原片"
             )
-        if info.duration + 0.05 < shot.duration:
+        # A still image is looped to the shot length at build time, so
+        # only real clips can be too short for their line.
+        if not is_still_image(shot.footage) and info.duration + 0.05 < shot.duration:
             problems.append(
                 f"第{i}镜头素材时长 {info.duration:.1f}s 短于台词 {shot.duration:.1f}s"
             )

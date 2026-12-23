@@ -15,6 +15,15 @@ LAYOUTS = {
     "vertical": (1080, 1920),    # TikTok / Douyin 竖屏 9:16
 }
 
+# A shot's visual may be a still image instead of a clip — above all the
+# opening date-card PNG. Assembly loops it for the shot's duration and
+# footage QA checks its size but not a (nonexistent) clip length.
+STILL_IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".bmp")
+
+
+def is_still_image(path: str) -> bool:
+    return path.lower().endswith(STILL_IMAGE_SUFFIXES)
+
 
 @dataclass
 class Shot:
@@ -91,8 +100,14 @@ def validate_plan(plan: EpisodePlan, narration_text: str | None = None) -> list[
             problems.append(f"第{i}个镜头没有中文台词")
         if not shot.line_en.strip():
             problems.append(f"第{i}个镜头没有英文翻译（双语字幕要求中英都有）")
-        if i > 1 and not shot.footage:
-            problems.append(f"第{i}个镜头还没有素材：每句台词要配一段真实街景（{shot.shot_hint}）")
+        if not shot.footage:
+            if i == 1:
+                problems.append("第1个镜头还没有素材：填日期卡 PNG（date-card --png 生成）"
+                                "或一段开场素材，不然开场台词没有画面")
+            else:
+                problems.append(f"第{i}个镜头还没有素材：每句台词要配一段真实街景（{shot.shot_hint}）")
+        if shot.duration <= 0:
+            problems.append(f"第{i}个镜头时长是 {shot.duration}s，应为正数")
     if plan.shots and plan.total_seconds > 0:
         pace = narration_pace([s.line_zh for s in plan.shots], plan.total_seconds)
         if pace > 5.0:

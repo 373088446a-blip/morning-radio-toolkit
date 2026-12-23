@@ -109,6 +109,7 @@ class PlanTest(unittest.TestCase):
         problems = validate_plan(plan)
         # Footage not assigned yet -> warnings, but structure is sound.
         self.assertTrue(any("素材" in p for p in problems))
+        plan.shots[0].footage = "date-card.png"  # opening date card
         for shot in plan.shots[1:]:
             shot.footage = "clip.mp4"
         self.assertEqual(validate_plan(plan), [])
@@ -153,6 +154,24 @@ class FfmpegTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_ffmpeg_command(make_plan(date(2026, 12, 12)), "subs.ass")
 
+    def test_missing_middle_shot_raises_instead_of_dropping(self):
+        # Dropping a shot would shift every later line against the
+        # narration/subtitles, which are timed for all shots.
+        plan = self._plan_with_footage()
+        plan.shots[2].footage = ""
+        with self.assertRaisesRegex(ValueError, "shots 3 have no footage"):
+            build_ffmpeg_command(plan, "subs.ass")
+
+    def test_date_card_png_is_looped_for_shot_duration(self):
+        plan = self._plan_with_footage()
+        plan.shots[0].footage = "date-card.PNG"
+        cmd = build_ffmpeg_command(plan, "subs.ass")
+        i = cmd.index("date-card.PNG")
+        self.assertEqual(cmd[i - 5:i - 1], ["-loop", "1", "-t",
+                                        f"{plan.shots[0].duration:.3f}"])
+        # Real clips are not looped.
+        self.assertEqual(cmd.count("-loop"), 1)
+
 
 class QaTest(unittest.TestCase):
     def test_low_res_and_missing_flagged(self):
@@ -162,6 +181,37 @@ class QaTest(unittest.TestCase):
             plan, probe=lambda p: ClipInfo(p, 640, 360, 1.0, 25.0))
         self.assertTrue(any("不要放大" in p for p in problems))
         self.assertTrue(any("缺素材" in p for p in problems))
+
+    def test_still_image_checked_for_size_not_duration(self):
+        # Date-card PNG: looped at build time, so no clip-length warning,
+        # but a too-small card still fails the no-upscale rule, and a
+        # missing opening visual is flagged like any other shot.
+        import tempfile
+        from pathlib import Path
+        from morning_radio.qa import parse_probe_json
+        plan = make_plan(date(2026, 12, 12))
+        with tempfile.TemporaryDirectory() as tmp:
+            card = Path(tmp) / "date-card.png"
+            card.write_bytes(b"png")
+            plan.shots[0].footage = str(card)
+            for shot in plan.shots[1:]:
+                shot.footage = __file__
+            problems = check_footage(
+                plan, probe=lambda p: ClipInfo(
+                    p, 1920, 1080, 0.0 if p.endswith(".png") else 9.0, 25.0))
+            self.assertEqual(problems, [])
+            problems = check_footage(
+                plan, probe=lambda p: ClipInfo(p, 640, 360, 9.0, 25.0))
+            self.assertTrue(any("第1镜头" in p and "不要放大" in p
+                                for p in problems))
+        plan.shots[0].footage = ""
+        problems = check_footage(plan, probe=lambda p: ClipInfo(p, 1920, 1080, 9.0, 25.0))
+        self.assertTrue(any("第1镜头缺素材" in p for p in problems))
+        # ffprobe may report no duration for a still image.
+        info = parse_probe_json(
+            {"streams": [{"width": 1920, "height": 1080}], "format": {}},
+            "date-card.png")
+        self.assertEqual(info.duration, 0.0)
 
     def test_rotated_phone_clip_reports_displayed_size(self):
         # Phones store vertical video as landscape pixels plus a
