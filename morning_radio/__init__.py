@@ -7,7 +7,7 @@ from .solar_terms import SolarTerm, next_solar_term, solar_term_on, solar_terms_
 from .special_days import special_day_note
 from .subtitles import wrap_subtitle_text
 
-__version__ = "0.1.11"
+__version__ = "0.1.12"
 __all__ = [
     "DateCard", "make_date_card", "date_card_layout", "render_date_card_png",
     "LunarDate", "solar_to_lunar",

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.12 — 2026-12-24
+
+- Narration no longer comes out at half volume: ffmpeg's `amix`
+  defaults to `normalize=true`, scaling every input by 1/inputs, so
+  the voice track (`volume=1.0`) was silently halved (-6 dB) and the
+  piano bed landed at 0.09 instead of the intended 0.18. The mix now
+  passes `normalize=0`, so the explicit `volume=` filters are the
+  levels you actually get. Verified with sine tones and
+  `volumedetect` (mean -33.0 dB before, -27.0 dB after, vs -27.1 dB
+  for the voice alone) and end-to-end: 4 clips + narration + looped
+  piano assembled to exactly 22.0s.
+- `music_volume` is now range-checked (0 to 1): `validate_plan`
+  flags it in plain language and `build` refuses out-of-range values
+  instead of handing ffmpeg a nonsensical gain.
+
 ## 0.1.11 — 2026-12-23
 
 - The date-card PNG can now actually open the video: a shot whose

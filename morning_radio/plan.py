@@ -93,6 +93,10 @@ def validate_plan(plan: EpisodePlan, narration_text: str | None = None) -> list[
         problems.append(plan.special_day_note)
     if plan.layout not in LAYOUTS:
         problems.append(f"未知版式 {plan.layout!r}，应为 horizontal 或 vertical")
+    if not 0.0 <= plan.music_volume <= 1.0:
+        problems.append(
+            f"music_volume 是 {plan.music_volume}，应在 0 到 1 之间"
+            "（0.18 左右是钢琴垫在旁白下面的常用值）")
     if not plan.shots:
         problems.append("没有镜头：至少需要日期卡 + 街景 + 结尾祝福")
     for i, shot in enumerate(plan.shots, 1):

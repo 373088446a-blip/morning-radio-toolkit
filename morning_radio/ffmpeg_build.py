@@ -33,6 +33,9 @@ def build_ffmpeg_command(plan: EpisodePlan, subtitle_file: str,
     if bad_duration:
         raise ValueError(
             "shots " + ", ".join(bad_duration) + " have non-positive duration")
+    if not 0.0 <= plan.music_volume <= 1.0:
+        raise ValueError(
+            f"music_volume must be between 0 and 1, got {plan.music_volume}")
     clips = plan.shots
 
     cmd: list[str] = ["ffmpeg", "-y"]
@@ -70,7 +73,10 @@ def build_ffmpeg_command(plan: EpisodePlan, subtitle_file: str,
             filters.append(f"[{idx}:a]volume={vol},aresample=48000[{kind}]")
             parts.append(f"[{kind}]")
         if len(parts) == 2:
-            filters.append(f"{''.join(parts)}amix=inputs=2:duration=first:dropout_transition=0[aout]")
+            # normalize=0 is essential: amix defaults to scaling every
+            # input by 1/inputs, which silently halved the narration
+            # (-6 dB) on top of the explicit volume= filters above.
+            filters.append(f"{''.join(parts)}amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]")
         else:
             filters.append(f"{parts[0]}anull[aout]")
         audio_map = ["-map", "[aout]", "-c:a", "aac", "-b:a", "160k"]

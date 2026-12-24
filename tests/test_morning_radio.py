@@ -146,6 +146,31 @@ class FfmpegTest(unittest.TestCase):
         self.assertIn("amix=inputs=2", text)
         self.assertIn("volume=0.18", text)  # piano under voice
 
+    def test_mix_does_not_halve_narration(self):
+        # amix defaults to normalize=true, scaling every input by
+        # 1/inputs: the narration (volume=1.0) came out at half level
+        # (-6 dB, verified with sine tones + volumedetect) and the
+        # piano at 0.09 instead of the intended 0.18.
+        cmd = build_ffmpeg_command(self._plan_with_footage(), "subs.ass")
+        self.assertIn("amix=inputs=2:duration=first:"
+                      "dropout_transition=0:normalize=0",
+                      command_to_string(cmd))
+
+    def test_music_volume_out_of_range_rejected(self):
+        for bad in (-0.1, 1.5):
+            plan = self._plan_with_footage()
+            plan.music_volume = bad
+            with self.assertRaisesRegex(ValueError, "music_volume"):
+                build_ffmpeg_command(plan, "subs.ass")
+            self.assertTrue(any("music_volume" in p
+                                for p in validate_plan(plan)))
+        for ok in (0.0, 0.18, 1.0):
+            plan = self._plan_with_footage()
+            plan.music_volume = ok
+            build_ffmpeg_command(plan, "subs.ass")  # must not raise
+            self.assertFalse(any("music_volume" in p
+                                 for p in validate_plan(plan)))
+
     def test_vertical_relayout_not_shrink(self):
         cmd = build_ffmpeg_command(self._plan_with_footage("vertical"), "subs.ass")
         self.assertIn("scale=1080:1920", command_to_string(cmd))
