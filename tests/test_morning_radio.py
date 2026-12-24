@@ -171,6 +171,41 @@ class FfmpegTest(unittest.TestCase):
             self.assertFalse(any("music_volume" in p
                                  for p in validate_plan(plan)))
 
+    def test_music_bed_fades_in_and_out_narration_not_faded(self):
+        # The piano is looped and cut at total_seconds (22s): without
+        # fades it starts/stops abruptly. Default: in over 0.8s, out
+        # over the last 2.5s (starting at 19.5s). Narration never fades.
+        cmd = build_ffmpeg_command(self._plan_with_footage(), "subs.ass")
+        text = command_to_string(cmd)
+        self.assertIn("afade=t=in:st=0:d=0.800", text)
+        self.assertIn("afade=t=out:st=19.500:d=2.500", text)
+        self.assertEqual(text.count("afade="), 2)
+        # Zero disables a fade.
+        plan = self._plan_with_footage()
+        plan.music_fade_in_seconds = 0
+        plan.music_fade_out_seconds = 0
+        self.assertNotIn("afade=",
+                         command_to_string(build_ffmpeg_command(plan, "subs.ass")))
+
+    def test_music_fades_out_of_range_rejected(self):
+        for fade_in, fade_out in ((-1, 2.5), (0.8, 23), (15, 15)):
+            plan = self._plan_with_footage()
+            plan.music_fade_in_seconds = fade_in
+            plan.music_fade_out_seconds = fade_out
+            with self.assertRaisesRegex(ValueError, "fade"):
+                build_ffmpeg_command(plan, "subs.ass")
+            self.assertTrue(any("fade" in p for p in validate_plan(plan)),
+                            (fade_in, fade_out))
+
+    def test_old_plan_json_without_fade_fields_gets_defaults(self):
+        import json
+        plan = make_plan(date(2026, 12, 12))
+        data = json.loads(plan.to_json())
+        del data["music_fade_in_seconds"], data["music_fade_out_seconds"]
+        again = EpisodePlan.from_json(json.dumps(data))
+        self.assertEqual(again.music_fade_in_seconds, 0.8)
+        self.assertEqual(again.music_fade_out_seconds, 2.5)
+
     def test_vertical_relayout_not_shrink(self):
         cmd = build_ffmpeg_command(self._plan_with_footage("vertical"), "subs.ass")
         self.assertIn("scale=1080:1920", command_to_string(cmd))

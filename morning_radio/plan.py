@@ -45,6 +45,11 @@ class EpisodePlan:
     narration_audio: str = ""   # natural narration, moderate pace
     music_audio: str = ""       # gentle piano, kept under the voice
     music_volume: float = 0.18
+    # The piano bed is looped and cut at total_seconds; without fades it
+    # starts and stops abruptly under the narration. Fade it in gently
+    # and out over the closing blessing (0 disables either fade).
+    music_fade_in_seconds: float = 0.8
+    music_fade_out_seconds: float = 2.5
     special_day_note: str = ""  # memorial-day / festival warning, if any
 
     @property
@@ -97,6 +102,18 @@ def validate_plan(plan: EpisodePlan, narration_text: str | None = None) -> list[
         problems.append(
             f"music_volume 是 {plan.music_volume}，应在 0 到 1 之间"
             "（0.18 左右是钢琴垫在旁白下面的常用值）")
+    for field_name, fade in (("music_fade_in_seconds", plan.music_fade_in_seconds),
+                             ("music_fade_out_seconds", plan.music_fade_out_seconds)):
+        if fade < 0 or (plan.total_seconds > 0 and fade > plan.total_seconds):
+            problems.append(
+                f"{field_name} 是 {fade}s，应在 0 到总时长 "
+                f"{plan.total_seconds:g}s 之间（0 表示不淡入/淡出）")
+    if (plan.total_seconds > 0
+            and plan.music_fade_in_seconds + plan.music_fade_out_seconds
+            > plan.total_seconds):
+        problems.append(
+            "钢琴淡入+淡出时长超过总时长，音乐还没淡入完就开始淡出了："
+            "缩短 music_fade_in_seconds / music_fade_out_seconds")
     if not plan.shots:
         problems.append("没有镜头：至少需要日期卡 + 街景 + 结尾祝福")
     for i, shot in enumerate(plan.shots, 1):

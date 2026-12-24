@@ -36,6 +36,16 @@ def build_ffmpeg_command(plan: EpisodePlan, subtitle_file: str,
     if not 0.0 <= plan.music_volume <= 1.0:
         raise ValueError(
             f"music_volume must be between 0 and 1, got {plan.music_volume}")
+    for name, fade in (("music_fade_in_seconds", plan.music_fade_in_seconds),
+                       ("music_fade_out_seconds", plan.music_fade_out_seconds)):
+        if fade < 0 or fade > plan.total_seconds:
+            raise ValueError(
+                f"{name} must be between 0 and total_seconds "
+                f"({plan.total_seconds:g}), got {fade:g}")
+    if plan.music_fade_in_seconds + plan.music_fade_out_seconds > plan.total_seconds:
+        raise ValueError(
+            "music fade-in + fade-out exceed total_seconds; "
+            "the bed would start fading out before it finished fading in")
     clips = plan.shots
 
     cmd: list[str] = ["ffmpeg", "-y"]
@@ -70,7 +80,20 @@ def build_ffmpeg_command(plan: EpisodePlan, subtitle_file: str,
         parts = []
         for kind, idx in audio_inputs:
             vol = 1.0 if kind == "narration" else plan.music_volume
-            filters.append(f"[{idx}:a]volume={vol},aresample=48000[{kind}]")
+            chain = f"volume={vol},aresample=48000"
+            if kind == "music":
+                # The bed is looped and cut at total_seconds; fade it in
+                # under the opening line and out over the closing blessing
+                # instead of starting/stopping abruptly. The narration is
+                # never faded — that would eat the first/last words.
+                if plan.music_fade_in_seconds > 0:
+                    chain += (f",afade=t=in:st=0:"
+                              f"d={plan.music_fade_in_seconds:.3f}")
+                if plan.music_fade_out_seconds > 0:
+                    start = plan.total_seconds - plan.music_fade_out_seconds
+                    chain += (f",afade=t=out:st={start:.3f}:"
+                              f"d={plan.music_fade_out_seconds:.3f}")
+            filters.append(f"[{idx}:a]{chain}[{kind}]")
             parts.append(f"[{kind}]")
         if len(parts) == 2:
             # normalize=0 is essential: amix defaults to scaling every

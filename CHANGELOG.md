@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.13 — 2026-12-24
+
+- The piano bed now fades in and out instead of starting and stopping
+  abruptly: it is looped (`-stream_loop -1`) and cut at
+  `total_seconds`, so the closing blessing used to end mid-note at
+  full bed level. New plan fields `music_fade_in_seconds` (default
+  0.8) and `music_fade_out_seconds` (default 2.5, over the closing
+  line; 0 disables either) drive ffmpeg `afade` on the music chain
+  only — the narration is never faded, which would eat its first and
+  last words. Old plan JSON without the fields loads with the
+  defaults. Fades are range-checked in `validate_plan` and `build`
+  (each 0..total, and fade-in + fade-out must not exceed the total).
+  Verified end-to-end with ffmpeg: 4 clips + looped constant-tone bed
+  assembled to exactly 22.0s; `volumedetect` mean level -46.8 dB over
+  the first 0.4s, -36.0 dB mid-video, -56.7 dB over the last 0.4s.
+
 ## 0.1.12 — 2026-12-24
 
 - Narration no longer comes out at half volume: ffmpeg's `amix`
