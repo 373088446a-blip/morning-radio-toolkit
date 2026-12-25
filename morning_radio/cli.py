@@ -11,7 +11,7 @@ from .copywriting import THEME_NAMES, freshness_warnings
 from .datecard import make_date_card, render_date_card_png, render_date_card_text
 from .ffmpeg_build import run_build
 from .plan import EpisodePlan, make_plan, validate_plan
-from .qa import check_footage, filming_checklist
+from .qa import check_audio, check_footage, filming_checklist
 from .subtitles import build_cues, rescale_durations, to_ass, to_srt
 
 
@@ -113,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "check":
-        problems = validate_plan(plan) + check_footage(plan)
+        problems = validate_plan(plan) + check_footage(plan) + check_audio(plan)
         # validate_plan and check_footage both flag missing footage; dedupe.
         problems = list(dict.fromkeys(problems))
         if problems:

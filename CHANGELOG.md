@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.14 — 2026-12-25
+
+- The piano tail no longer dies with the narration: `amix` used
+  `duration=first`, and the narration is the first input, so the whole
+  audio track ended the moment the voice stopped — verified with a 5s
+  voice in a 22s plan, the output audio stream was 5.0s, the closing
+  seconds were silent, and the 0.1.13 fade-out (scheduled at the
+  video's end) never played. The music chain is now trimmed to
+  exactly `total_seconds` (`atrim`) and the mix uses
+  `duration=longest`, so the bed fills the tail and fades out on
+  time. Verified end-to-end with ffmpeg: 3s voice + looped piano in
+  an 8s plan assembled to 8.0s audio = 8.0s video, piano audible
+  after the voice ended (-36.0 dB at 4-5s) and faded by the end
+  (-54.7 dB over the last 0.5s).
+- New `qa.check_audio`, wired into the `check` command: flags a
+  narration/music path that does not exist (previously only a raw
+  ffmpeg error at build time) and a narration longer than
+  `total_seconds`, whose last words assembly would silently clip.
+  A shorter narration is fine now that the piano fills the tail.
+
 ## 0.1.13 — 2026-12-24
 
 - The piano bed now fades in and out instead of starting and stopping

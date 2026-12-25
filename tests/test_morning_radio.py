@@ -152,9 +152,21 @@ class FfmpegTest(unittest.TestCase):
         # (-6 dB, verified with sine tones + volumedetect) and the
         # piano at 0.09 instead of the intended 0.18.
         cmd = build_ffmpeg_command(self._plan_with_footage(), "subs.ass")
-        self.assertIn("amix=inputs=2:duration=first:"
+        self.assertIn("amix=inputs=2:duration=longest:"
                       "dropout_transition=0:normalize=0",
                       command_to_string(cmd))
+
+    def test_piano_tail_survives_narration_ending_early(self):
+        # duration=first cut the whole audio track when the narration
+        # (first input) ended: verified with a 5s voice + looped piano
+        # in a 22s plan, the output audio stream was 5.0s and the
+        # scheduled fade-out never played. The music chain is now
+        # trimmed to total_seconds and the mix runs to the longest
+        # input, so the piano fills the tail and fades out on time.
+        cmd = build_ffmpeg_command(self._plan_with_footage(), "subs.ass")
+        text = command_to_string(cmd)
+        self.assertIn("atrim=0:22.000", text)
+        self.assertNotIn("duration=first", text)
 
     def test_music_volume_out_of_range_rejected(self):
         for bad in (-0.1, 1.5):
@@ -301,6 +313,31 @@ class QaTest(unittest.TestCase):
         text = filming_checklist(make_plan(date(2026, 12, 12), layout="vertical"))
         self.assertIn("竖屏 9:16", text)
         self.assertIn("真实街景实拍", text)
+
+    def test_check_audio_missing_and_clipped_narration(self):
+        # Assembly caps output at total_seconds: a longer narration
+        # loses its last words silently, and a missing audio file only
+        # surfaces as a raw ffmpeg error. check must flag both; a
+        # shorter narration is fine (piano tail fills the rest).
+        from morning_radio.qa import check_audio, parse_format_duration
+        self.assertEqual(
+            parse_format_duration({"format": {"duration": "19.8"}}), 19.8)
+        self.assertEqual(parse_format_duration({"format": {}}), 0.0)
+        plan = make_plan(date(2026, 12, 12))  # total 22s
+        self.assertEqual(check_audio(plan), [])  # nothing recorded yet
+        plan.narration_audio = "/no/such/voice.wav"
+        plan.music_audio = "/no/such/piano.mp3"
+        problems = check_audio(plan)
+        self.assertTrue(any("旁白文件不存在" in p for p in problems))
+        self.assertTrue(any("钢琴音乐文件不存在" in p for p in problems))
+        plan.narration_audio = __file__  # exists; duration stubbed
+        plan.music_audio = ""
+        problems = check_audio(plan, probe_duration=lambda p: 25.0)
+        self.assertTrue(any("结尾会被截断" in p for p in problems))
+        self.assertEqual(
+            check_audio(plan, probe_duration=lambda p: 19.8), [])
+        problems = check_audio(plan, probe_duration=lambda p: 0.0)
+        self.assertTrue(any("读不到旁白时长" in p for p in problems))
 
 
 if __name__ == "__main__":

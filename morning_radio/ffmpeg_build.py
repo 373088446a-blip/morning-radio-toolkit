@@ -82,10 +82,13 @@ def build_ffmpeg_command(plan: EpisodePlan, subtitle_file: str,
             vol = 1.0 if kind == "narration" else plan.music_volume
             chain = f"volume={vol},aresample=48000"
             if kind == "music":
-                # The bed is looped and cut at total_seconds; fade it in
-                # under the opening line and out over the closing blessing
-                # instead of starting/stopping abruptly. The narration is
-                # never faded — that would eat the first/last words.
+                # The bed is looped; trim it to exactly total_seconds so
+                # the mix has a finite end at the video's end (see amix
+                # below), then fade it in under the opening line and out
+                # over the closing blessing instead of starting/stopping
+                # abruptly. The narration is never faded — that would
+                # eat the first/last words.
+                chain += f",atrim=0:{plan.total_seconds:.3f}"
                 if plan.music_fade_in_seconds > 0:
                     chain += (f",afade=t=in:st=0:"
                               f"d={plan.music_fade_in_seconds:.3f}")
@@ -99,7 +102,16 @@ def build_ffmpeg_command(plan: EpisodePlan, subtitle_file: str,
             # normalize=0 is essential: amix defaults to scaling every
             # input by 1/inputs, which silently halved the narration
             # (-6 dB) on top of the explicit volume= filters above.
-            filters.append(f"{''.join(parts)}amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]")
+            # duration=longest, not first: the narration is the first
+            # input and usually ends before total_seconds, so "first"
+            # cut the whole audio track (piano included) the moment the
+            # voice stopped — the fade-out scheduled at the video's end
+            # never played and the closing seconds were silent. The
+            # music chain is trimmed to total_seconds above, so longest
+            # ends exactly at the video's end; a narration longer than
+            # total_seconds is still capped by the output -t, which
+            # qa.check_audio warns about before building.
+            filters.append(f"{''.join(parts)}amix=inputs=2:duration=longest:dropout_transition=0:normalize=0[aout]")
         else:
             filters.append(f"{parts[0]}anull[aout]")
         audio_map = ["-map", "[aout]", "-c:a", "aac", "-b:a", "160k"]

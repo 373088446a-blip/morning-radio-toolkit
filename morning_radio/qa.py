@@ -68,6 +68,50 @@ def probe_clip(path: str) -> ClipInfo:
     return parse_probe_json(json.loads(out.stdout), path)
 
 
+def parse_format_duration(data: dict) -> float:
+    """Container duration in seconds from ffprobe JSON (0 if absent)."""
+    duration = data.get("format", {}).get("duration")
+    return float(duration) if duration else 0.0
+
+
+def probe_audio_duration(path: str) -> float:
+    """Read an audio file's duration with ffprobe (JSON output)."""
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_format", "-of", "json", path],
+        capture_output=True, text=True, check=True,
+    )
+    return parse_format_duration(json.loads(out.stdout))
+
+
+def check_audio(plan: EpisodePlan,
+                probe_duration=probe_audio_duration) -> list[str]:
+    """Warnings for missing audio / narration that would be clipped.
+
+    Assembly caps the output at total_seconds, so a narration longer
+    than that loses its last words without any error. A shorter
+    narration is fine: the piano bed (trimmed to total_seconds) fills
+    the tail and fades out. Music length itself does not matter — it
+    is looped. Empty narration/music paths mean "not recorded yet"
+    and are left to validate_plan's workflow, not flagged here.
+    """
+    problems: list[str] = []
+    for label, path in (("旁白", plan.narration_audio),
+                        ("钢琴音乐", plan.music_audio)):
+        if path and not Path(path).exists():
+            problems.append(f"{label}文件不存在：{path}")
+    if plan.narration_audio and Path(plan.narration_audio).exists():
+        seconds = probe_duration(plan.narration_audio)
+        if seconds <= 0:
+            problems.append(
+                f"读不到旁白时长：{plan.narration_audio}，确认它是可播放的音频")
+        elif seconds > plan.total_seconds + 0.05:
+            problems.append(
+                f"旁白 {seconds:.1f}s 长于总时长 {plan.total_seconds:g}s，"
+                "结尾会被截断：延长 total_seconds（镜头时长也要跟着拉长）"
+                "或把旁白读快一点重录")
+    return problems
+
+
 def check_footage(plan: EpisodePlan, probe=probe_clip) -> list[str]:
     """Warnings for missing / low-res / too-short footage. Empty == OK."""
     width, height = plan.size
