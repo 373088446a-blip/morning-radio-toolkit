@@ -69,7 +69,7 @@ python3 -m morning_radio checklist examples/plan-2026-12-12-vertical.json
 python3 -m morning_radio subtitles examples/plan-2026-12-12-vertical.json \
     --format ass --out examples/subtitles-2026-12-12.ass
 
-# 5. 检查素材（缺素材 / 低清 / 时长不够都会报出来）
+# 5. 检查素材（缺素材 / 低清 / 时长不够 / 同一段素材重复用都会报出来）
 python3 -m morning_radio check examples/plan-2026-12-12-vertical.json
 
 # 6. 拼装（默认 dry-run，只打印 ffmpeg 命令；确认后加 --run）

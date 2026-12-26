@@ -113,17 +113,34 @@ def check_audio(plan: EpisodePlan,
 
 
 def check_footage(plan: EpisodePlan, probe=probe_clip) -> list[str]:
-    """Warnings for missing / low-res / too-short footage. Empty == OK."""
+    """Warnings for missing / low-res / too-short / reused footage.
+
+    Empty == OK. Reuse is flagged because a shot has no trim offset:
+    the same file assigned to two shots replays the identical segment
+    from its start under two different lines (the classic copy-paste
+    slip when filling in footage paths by hand), instead of each line
+    getting its own matched scene.
+    """
     width, height = plan.size
     problems: list[str] = []
+    seen: dict[tuple[int, int], int] = {}  # (device, inode) -> first shot
     for i, shot in enumerate(plan.shots, 1):
         if not shot.footage:
             hint = ("填日期卡 PNG 或开场素材" if i == 1 else shot.shot_hint)
             problems.append(f"第{i}镜头缺素材：{shot.line_zh}（{hint}）")
             continue
-        if not Path(shot.footage).exists():
+        path = Path(shot.footage)
+        if not path.exists():
             problems.append(f"第{i}镜头素材不存在：{shot.footage}")
             continue
+        # Identity by device+inode, so the same clip reached via a
+        # relative path, an absolute path or a symlink still counts.
+        stat = path.stat()
+        first = seen.setdefault((stat.st_dev, stat.st_ino), i)
+        if first != i:
+            problems.append(
+                f"第{i}镜头和第{first}镜头用了同一段素材（{shot.footage}）："
+                "同一文件会从头原样重播，每句台词换一段对得上的画面")
         info = probe(shot.footage)
         if info.width < width or info.height < height:
             problems.append(

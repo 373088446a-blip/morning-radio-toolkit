@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.15 — 2026-12-26
+
+- Footage QA now flags the same file assigned to two shots. A shot
+  has no trim offset, so reuse replays the identical segment from its
+  start under two different lines — the classic copy-paste slip when
+  filling in footage paths by hand — yet it passed `check` clean
+  (verified: one file on every shot returned no problems). Identity
+  is by device+inode, so the same clip reached via a relative path,
+  an absolute path or a symlink still counts; distinct clips are
+  unaffected.
+
 ## 0.1.14 — 2026-12-25
 
 - The piano tail no longer dies with the narration: `amix` used

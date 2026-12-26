@@ -266,8 +266,10 @@ class QaTest(unittest.TestCase):
             card = Path(tmp) / "date-card.png"
             card.write_bytes(b"png")
             plan.shots[0].footage = str(card)
-            for shot in plan.shots[1:]:
-                shot.footage = __file__
+            for n, shot in enumerate(plan.shots[1:], 2):
+                clip = Path(tmp) / f"clip{n}.mp4"
+                clip.write_bytes(b"clip")
+                shot.footage = str(clip)
             problems = check_footage(
                 plan, probe=lambda p: ClipInfo(
                     p, 1920, 1080, 0.0 if p.endswith(".png") else 9.0, 25.0))
@@ -284,6 +286,31 @@ class QaTest(unittest.TestCase):
             {"streams": [{"width": 1920, "height": 1080}], "format": {}},
             "date-card.png")
         self.assertEqual(info.duration, 0.0)
+
+    def test_same_clip_on_two_shots_flagged(self):
+        # A shot has no trim offset, so the same file on two shots
+        # replays the identical segment under two lines — the classic
+        # copy-paste slip when filling footage paths by hand. It used
+        # to pass QA clean. Relative vs absolute spellings of the
+        # same file must count too; distinct clips must not flag.
+        import os
+        import tempfile
+        from pathlib import Path
+        plan = make_plan(date(2026, 12, 12))
+        probe = lambda p: ClipInfo(p, 1920, 1080, 9.0, 25.0)
+        with tempfile.TemporaryDirectory() as tmp:
+            clips = []
+            for n in range(len(plan.shots)):
+                clip = Path(tmp) / f"clip{n}.mp4"
+                clip.write_bytes(b"clip")
+                clips.append(clip)
+            for shot, clip in zip(plan.shots, clips):
+                shot.footage = str(clip)
+            self.assertEqual(check_footage(plan, probe=probe), [])
+            plan.shots[2].footage = os.path.relpath(clips[1])
+            problems = check_footage(plan, probe=probe)
+            self.assertEqual(len(problems), 1)
+            self.assertIn("第3镜头和第2镜头用了同一段素材", problems[0])
 
     def test_rotated_phone_clip_reports_displayed_size(self):
         # Phones store vertical video as landscape pixels plus a
