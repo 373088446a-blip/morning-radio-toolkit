@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import asdict, dataclass, field
 from datetime import date
 
@@ -98,17 +99,29 @@ def validate_plan(plan: EpisodePlan, narration_text: str | None = None) -> list[
         problems.append(plan.special_day_note)
     if plan.layout not in LAYOUTS:
         problems.append(f"未知版式 {plan.layout!r}，应为 horizontal 或 vertical")
+    # NaN/Infinity slip through every range comparison below (all
+    # comparisons with NaN are False), and Python's json module reads
+    # them back from a hand-edited plan file, so finiteness is checked
+    # explicitly for every timing number.
+    if not math.isfinite(plan.total_seconds) or plan.total_seconds <= 0:
+        problems.append(
+            f"total_seconds 是 {plan.total_seconds}，应为正数（通常 22）")
     if not 0.0 <= plan.music_volume <= 1.0:
         problems.append(
             f"music_volume 是 {plan.music_volume}，应在 0 到 1 之间"
             "（0.18 左右是钢琴垫在旁白下面的常用值）")
     for field_name, fade in (("music_fade_in_seconds", plan.music_fade_in_seconds),
                              ("music_fade_out_seconds", plan.music_fade_out_seconds)):
-        if fade < 0 or (plan.total_seconds > 0 and fade > plan.total_seconds):
+        if (not math.isfinite(fade) or fade < 0
+                or (math.isfinite(plan.total_seconds)
+                    and plan.total_seconds > 0
+                    and fade > plan.total_seconds)):
             problems.append(
                 f"{field_name} 是 {fade}s，应在 0 到总时长 "
                 f"{plan.total_seconds:g}s 之间（0 表示不淡入/淡出）")
-    if (plan.total_seconds > 0
+    if (math.isfinite(plan.total_seconds) and plan.total_seconds > 0
+            and math.isfinite(plan.music_fade_in_seconds)
+            and math.isfinite(plan.music_fade_out_seconds)
             and plan.music_fade_in_seconds + plan.music_fade_out_seconds
             > plan.total_seconds):
         problems.append(
@@ -127,9 +140,10 @@ def validate_plan(plan: EpisodePlan, narration_text: str | None = None) -> list[
                                 "或一段开场素材，不然开场台词没有画面")
             else:
                 problems.append(f"第{i}个镜头还没有素材：每句台词要配一段真实街景（{shot.shot_hint}）")
-        if shot.duration <= 0:
+        if not math.isfinite(shot.duration) or shot.duration <= 0:
             problems.append(f"第{i}个镜头时长是 {shot.duration}s，应为正数")
-    if plan.shots and plan.total_seconds > 0:
+    if (plan.shots and math.isfinite(plan.total_seconds)
+            and plan.total_seconds > 0):
         pace = narration_pace([s.line_zh for s in plan.shots], plan.total_seconds)
         if pace > 5.0:
             problems.append(
@@ -140,7 +154,9 @@ def validate_plan(plan: EpisodePlan, narration_text: str | None = None) -> list[
                 f"旁白语速约 {pace:.1f} 字/秒，太慢了：会有大段空档，"
                 "补一句文案或缩短总时长")
     total = sum(s.duration for s in plan.shots)
-    if plan.shots and abs(total - plan.total_seconds) > 0.5:
+    if (plan.shots and math.isfinite(total)
+            and math.isfinite(plan.total_seconds)
+            and abs(total - plan.total_seconds) > 0.5):
         problems.append(f"镜头总时长 {total:.1f}s 与目标 {plan.total_seconds:.0f}s 差太多")
     if narration_text is not None:
         subtitle_text = "".join(s.line_zh for s in plan.shots)

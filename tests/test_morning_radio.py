@@ -209,6 +209,41 @@ class FfmpegTest(unittest.TestCase):
             self.assertTrue(any("fade" in p for p in validate_plan(plan)),
                             (fade_in, fade_out))
 
+    def test_non_finite_timing_numbers_rejected(self):
+        # Python's json reads NaN/Infinity back from a hand-edited
+        # plan, and every range comparison with NaN is False, so a
+        # NaN fade/duration used to pass validate_plan clean and
+        # build emitted "-t nan" for ffmpeg to choke on.
+        import json
+        import math
+        for field, bad in (("total_seconds", math.nan),
+                           ("total_seconds", math.inf),
+                           ("music_fade_in_seconds", math.nan),
+                           ("music_fade_out_seconds", math.inf)):
+            plan = self._plan_with_footage()
+            setattr(plan, field, bad)
+            with self.assertRaises(ValueError, msg=(field, bad)):
+                build_ffmpeg_command(plan, "subs.ass")
+            self.assertTrue(any(field in p for p in validate_plan(plan)),
+                            (field, bad))
+        plan = self._plan_with_footage()
+        plan.shots[1].duration = math.nan
+        with self.assertRaisesRegex(ValueError, "non-positive duration"):
+            build_ffmpeg_command(plan, "subs.ass")
+        self.assertTrue(any("第2个镜头时长" in p
+                            for p in validate_plan(plan)))
+        # The same values arriving via plan JSON (json accepts NaN).
+        data = json.loads(self._plan_with_footage().to_json())
+        data["music_fade_in_seconds"] = math.nan
+        plan = EpisodePlan.from_json(json.dumps(data))
+        self.assertTrue(any("music_fade_in_seconds" in p
+                            for p in validate_plan(plan)))
+        # Unknown layout is a plain ValueError, not a bare KeyError.
+        plan = self._plan_with_footage()
+        plan.layout = "diagonal"
+        with self.assertRaisesRegex(ValueError, "layout"):
+            build_ffmpeg_command(plan, "subs.ass")
+
     def test_old_plan_json_without_fade_fields_gets_defaults(self):
         import json
         plan = make_plan(date(2026, 12, 12))
@@ -395,6 +430,13 @@ class NarrationAlignmentTest(unittest.TestCase):
         self.assertAlmostEqual(scaled[0], scaled[1], places=3)
         with self.assertRaises(ValueError):
             rescale_durations([1.0], 0)
+        # NaN (e.g. --audio-seconds nan) passes "<= 0" checks; it must
+        # not rescale every cue to NaN.
+        import math
+        with self.assertRaises(ValueError):
+            rescale_durations([1.0], math.nan)
+        with self.assertRaises(ValueError):
+            rescale_durations([math.inf], 10.0)
 
     def test_pace_guard(self):
         plan = make_plan(date(2026, 12, 15), total_seconds=8.0)

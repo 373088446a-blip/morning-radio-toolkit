@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.16 — 2026-12-27
+
+- Non-finite timing numbers no longer slip through: Python's `json`
+  reads `NaN`/`Infinity` back from a hand-edited plan file, and every
+  range comparison with NaN is False, so a NaN music fade or shot
+  duration passed `validate_plan` with no problems and `build`
+  happily emitted `-t nan` for ffmpeg to choke on (verified before
+  the fix). `total_seconds`, shot durations and both music fades are
+  now checked with `math.isfinite` in `validate_plan` (plain-language
+  problem) and `build_ffmpeg_command` (ValueError), as are
+  `rescale_durations`/`narration_pace` inputs (a `--audio-seconds nan`
+  would have rescaled every cue to NaN). An unknown `layout` in
+  `build` is now a plain ValueError naming the valid layouts instead
+  of a bare `KeyError`.
+
 ## 0.1.15 — 2026-12-26
 
 - Footage QA now flags the same file assigned to two shots. A shot

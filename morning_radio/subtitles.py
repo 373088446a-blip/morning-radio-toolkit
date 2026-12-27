@@ -6,6 +6,7 @@ durations are supplied; always re-check against the real narration audio.
 """
 from __future__ import annotations
 
+import math
 import unicodedata
 from dataclasses import dataclass
 
@@ -39,9 +40,11 @@ def rescale_durations(durations: list[float], total_seconds: float) -> list[floa
     cue proportionally so subtitles end exactly with the narration
     instead of running ahead of or behind it.
     """
-    if total_seconds <= 0:
+    # NaN passes "<= 0" checks (comparisons with NaN are False), so a
+    # --audio-seconds nan would otherwise rescale every cue to NaN.
+    if not math.isfinite(total_seconds) or total_seconds <= 0:
         raise ValueError("total_seconds must be positive")
-    if not durations or any(d <= 0 for d in durations):
+    if not durations or any(not math.isfinite(d) or d <= 0 for d in durations):
         raise ValueError("durations must all be positive")
     scale = total_seconds / sum(durations)
     scaled = [round(d * scale, 3) for d in durations]
@@ -57,7 +60,7 @@ def spoken_chars(text: str) -> int:
 
 def narration_pace(lines_zh: list[str], total_seconds: float) -> float:
     """Spoken Chinese characters per second at the given runtime."""
-    if total_seconds <= 0:
+    if not math.isfinite(total_seconds) or total_seconds <= 0:
         raise ValueError("total_seconds must be positive")
     return sum(spoken_chars(s) for s in lines_zh) / total_seconds
 

@@ -10,15 +10,28 @@ date card and subtitles are never cut off.
 """
 from __future__ import annotations
 
+import math
 import shlex
 import subprocess
 
-from .plan import EpisodePlan, is_still_image
+from .plan import LAYOUTS, EpisodePlan, is_still_image
 
 
 def build_ffmpeg_command(plan: EpisodePlan, subtitle_file: str,
                          output: str = "morning-radio.mp4",
                          fps: int = 25) -> list[str]:
+    if plan.layout not in LAYOUTS:
+        raise ValueError(
+            f"layout must be one of {list(LAYOUTS)}, got {plan.layout!r}")
+    # NaN/Infinity pass every range comparison (comparisons with NaN
+    # are all False) and Python's json reads them from a hand-edited
+    # plan, so without this the command would carry "-t nan" to ffmpeg.
+    if not math.isfinite(plan.total_seconds) or plan.total_seconds <= 0:
+        raise ValueError(
+            f"total_seconds must be a positive number, "
+            f"got {plan.total_seconds}")
+    if not math.isfinite(fps) or fps <= 0:
+        raise ValueError(f"fps must be positive, got {fps}")
     width, height = plan.size
     # Never silently drop a shot without footage: subtitles and narration
     # are timed for every line, so a dropped shot shifts all later lines
@@ -29,7 +42,7 @@ def build_ffmpeg_command(plan: EpisodePlan, subtitle_file: str,
             "shots " + ", ".join(missing) + " have no footage; assign a clip "
             "(shot 1 may be the date-card PNG) to every shot before building")
     bad_duration = [str(i) for i, s in enumerate(plan.shots, 1)
-                    if s.duration <= 0]
+                    if not math.isfinite(s.duration) or s.duration <= 0]
     if bad_duration:
         raise ValueError(
             "shots " + ", ".join(bad_duration) + " have non-positive duration")
@@ -38,7 +51,7 @@ def build_ffmpeg_command(plan: EpisodePlan, subtitle_file: str,
             f"music_volume must be between 0 and 1, got {plan.music_volume}")
     for name, fade in (("music_fade_in_seconds", plan.music_fade_in_seconds),
                        ("music_fade_out_seconds", plan.music_fade_out_seconds)):
-        if fade < 0 or fade > plan.total_seconds:
+        if not math.isfinite(fade) or fade < 0 or fade > plan.total_seconds:
             raise ValueError(
                 f"{name} must be between 0 and total_seconds "
                 f"({plan.total_seconds:g}), got {fade:g}")
