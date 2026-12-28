@@ -371,6 +371,58 @@ class QaTest(unittest.TestCase):
         info = parse_probe_json(data, "upside-down.mp4")
         self.assertEqual((info.width, info.height), (1920, 1080))
 
+    def test_unreadable_footage_and_audio_reported_not_raised(self):
+        # check exists to diagnose exactly these files, but a corrupt
+        # clip / narration crashed it with a CalledProcessError
+        # traceback (verified), hiding every other shot's result; an
+        # audio file in a footage slot gave IndexError from the empty
+        # stream list. All must come back as plain-language problems,
+        # and the remaining shots must still be checked.
+        import subprocess
+        import tempfile
+        from pathlib import Path
+        from morning_radio.qa import check_audio, parse_probe_json
+        with self.assertRaises(ValueError):
+            parse_probe_json({"streams": [], "format": {"duration": "3"}},
+                             "voice.mp3")
+        plan = make_plan(date(2026, 12, 12))
+        with tempfile.TemporaryDirectory() as tmp:
+            clips = []
+            for n in range(len(plan.shots)):
+                clip = Path(tmp) / f"clip{n}.mp4"
+                clip.write_bytes(b"clip")
+                clips.append(clip)
+            for shot, clip in zip(plan.shots, clips):
+                shot.footage = str(clip)
+
+            def probe(p):
+                if p == str(clips[1]):
+                    raise subprocess.CalledProcessError(1, "ffprobe")
+                return ClipInfo(p, 640, 360, 9.0, 25.0)
+
+            problems = check_footage(plan, probe=probe)
+            self.assertTrue(any("第2镜头素材读不到" in p for p in problems))
+            # Later shots were still size-checked after the bad one.
+            self.assertTrue(any("第3镜头" in p and "不要放大" in p
+                                for p in problems))
+            # ffprobe itself missing: one clear message, not one per shot.
+            def no_ffprobe(p):
+                raise FileNotFoundError("ffprobe")
+            problems = check_footage(plan, probe=no_ffprobe)
+            self.assertEqual(len(problems), 1)
+            self.assertIn("找不到 ffprobe", problems[0])
+            # Corrupt narration and piano: reported, not raised.
+            plan.narration_audio = str(clips[0])
+            plan.music_audio = str(clips[1])
+            def bad_audio(p):
+                raise subprocess.CalledProcessError(1, "ffprobe")
+            problems = check_audio(plan, probe_duration=bad_audio)
+            self.assertTrue(any("读不到旁白" in p for p in problems))
+            self.assertTrue(any("读不到钢琴音乐" in p for p in problems))
+            problems = check_audio(plan, probe_duration=no_ffprobe)
+            self.assertEqual(len(problems), 1)
+            self.assertIn("找不到 ffprobe", problems[0])
+
     def test_checklist(self):
         text = filming_checklist(make_plan(date(2026, 12, 12), layout="vertical"))
         self.assertIn("竖屏 9:16", text)

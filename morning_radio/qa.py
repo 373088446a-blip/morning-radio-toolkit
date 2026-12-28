@@ -38,9 +38,28 @@ def _stream_rotation(stream: dict) -> int:
     return int(float(tag)) % 360 if tag is not None else 0
 
 
+# Probing a hand-picked file can fail in many ordinary ways: the file
+# is corrupt or only half-copied, an audio file was pasted into a
+# footage slot (ffprobe then returns no video stream), or ffprobe
+# itself is not installed. ``check`` exists to report exactly those
+# files in plain language, so probe failures become problems in the
+# list — never a traceback that also hides every other shot's result.
+_PROBE_ERRORS = (OSError, ValueError, KeyError, IndexError, TypeError,
+                 subprocess.CalledProcessError)
+_FFPROBE_MISSING = ("找不到 ffprobe，素材的分辨率/时长没法检查："
+                    "先安装 ffmpeg（ffprobe 随它一起装），再重新 check")
+
+
 def parse_probe_json(data: dict, path: str) -> ClipInfo:
-    """Turn ffprobe JSON into ClipInfo (pure, so it is testable)."""
-    stream = data["streams"][0]
+    """Turn ffprobe JSON into ClipInfo (pure, so it is testable).
+
+    Raises ValueError when there is no video stream to describe —
+    e.g. an audio file assigned as footage — instead of IndexError.
+    """
+    streams = data.get("streams") or []
+    if not streams or "width" not in streams[0] or "height" not in streams[0]:
+        raise ValueError(f"no video stream in {path}")
+    stream = streams[0]
     width, height = int(stream["width"]), int(stream["height"])
     rotation = _stream_rotation(stream)
     if rotation % 180 == 90:
@@ -99,11 +118,30 @@ def check_audio(plan: EpisodePlan,
                         ("钢琴音乐", plan.music_audio)):
         if path and not Path(path).exists():
             problems.append(f"{label}文件不存在：{path}")
-    if plan.narration_audio and Path(plan.narration_audio).exists():
-        seconds = probe_duration(plan.narration_audio)
+    # A corrupt / wrong-format narration or piano file used to crash
+    # check with a CalledProcessError traceback; report it instead.
+    # Music length does not matter (it loops), but an unreadable
+    # music file would only surface as a raw ffmpeg error at build.
+    for label, path in (("旁白", plan.narration_audio),
+                        ("钢琴音乐", plan.music_audio)):
+        if not path or not Path(path).exists():
+            continue
+        try:
+            seconds = probe_duration(path)
+        except FileNotFoundError:
+            if _FFPROBE_MISSING not in problems:
+                problems.append(_FFPROBE_MISSING)
+            continue
+        except _PROBE_ERRORS:
+            problems.append(
+                f"读不到{label}：{path}，确认它是可播放的音频"
+                "（文件损坏、还没下载完，或把别的格式改了扩展名都会这样）")
+            continue
+        if label != "旁白":
+            continue
         if seconds <= 0:
             problems.append(
-                f"读不到旁白时长：{plan.narration_audio}，确认它是可播放的音频")
+                f"读不到旁白时长：{path}，确认它是可播放的音频")
         elif seconds > plan.total_seconds + 0.05:
             problems.append(
                 f"旁白 {seconds:.1f}s 长于总时长 {plan.total_seconds:g}s，"
@@ -124,6 +162,7 @@ def check_footage(plan: EpisodePlan, probe=probe_clip) -> list[str]:
     width, height = plan.size
     problems: list[str] = []
     seen: dict[tuple[int, int], int] = {}  # (device, inode) -> first shot
+    ffprobe_missing = False
     for i, shot in enumerate(plan.shots, 1):
         if not shot.footage:
             hint = ("填日期卡 PNG 或开场素材" if i == 1 else shot.shot_hint)
@@ -141,7 +180,22 @@ def check_footage(plan: EpisodePlan, probe=probe_clip) -> list[str]:
             problems.append(
                 f"第{i}镜头和第{first}镜头用了同一段素材（{shot.footage}）："
                 "同一文件会从头原样重播，每句台词换一段对得上的画面")
-        info = probe(shot.footage)
+        if ffprobe_missing:
+            continue  # existence/reuse above still checked per shot
+        try:
+            info = probe(shot.footage)
+        except FileNotFoundError:
+            # The file exists (checked above), so this is ffprobe
+            # itself missing; say so once, not once per shot.
+            ffprobe_missing = True
+            problems.append(_FFPROBE_MISSING)
+            continue
+        except _PROBE_ERRORS:
+            problems.append(
+                f"第{i}镜头素材读不到：{shot.footage}，确认它是能播放的"
+                "视频或图片（文件损坏、还没下载完，或把音频填进了素材位"
+                "都会这样），换一段再 check")
+            continue
         if info.width < width or info.height < height:
             problems.append(
                 f"第{i}镜头素材只有 {info.width}x{info.height}，低于目标 {width}x{height}："

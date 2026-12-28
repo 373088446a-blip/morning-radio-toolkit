@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.17 — 2026-12-28
+
+- `check` no longer crashes on the very files it exists to diagnose:
+  a corrupt or half-downloaded clip, narration or piano file made
+  ffprobe exit non-zero and `check_footage`/`check_audio` died with a
+  `CalledProcessError` traceback (verified), hiding every other
+  shot's result; an audio file pasted into a footage slot returned
+  no video stream and died with `IndexError`. Probe failures are now
+  plain-language problems naming the shot/file, the remaining shots
+  are still checked, `parse_probe_json` raises `ValueError` for a
+  missing video stream, and a missing ffprobe itself is reported
+  once ("先安装 ffmpeg") instead of once per shot. The piano file is
+  now probed for readability too — its length still does not matter
+  (it loops), but an unreadable one previously only surfaced as a
+  raw ffmpeg error at build time.
+
 ## 0.1.16 — 2026-12-27
 
 - Non-finite timing numbers no longer slip through: Python's `json`
