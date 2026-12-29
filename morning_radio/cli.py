@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import subprocess
 import sys
 from datetime import date
 from pathlib import Path
@@ -10,13 +12,39 @@ from pathlib import Path
 from .copywriting import THEME_NAMES, freshness_warnings
 from .datecard import make_date_card, render_date_card_png, render_date_card_text
 from .ffmpeg_build import run_build
-from .plan import EpisodePlan, make_plan, validate_plan
+from .plan import LAYOUTS, EpisodePlan, make_plan, validate_plan
 from .qa import check_audio, check_footage, filming_checklist
 from .subtitles import build_cues, rescale_durations, to_ass, to_srt
 
 
 def _parse_date(text: str | None) -> date:
-    return date.fromisoformat(text) if text else date.today()
+    if not text:
+        return date.today()
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        raise ValueError(
+            f"日期 {text!r} 不对，应为 YYYY-MM-DD，如 2026-12-12") from None
+
+
+def _load_plan(path: str) -> EpisodePlan:
+    """Read a plan file, naming the file in plain language on failure.
+
+    A typo'd path, a half-saved file or a hand-edit that broke the JSON
+    used to surface as a raw FileNotFoundError / JSONDecodeError /
+    TypeError traceback that never said which file was at fault.
+    """
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValueError(
+            f"读不到计划文件 {path}：{exc.strerror or exc}") from None
+    try:
+        return EpisodePlan.from_json(text)
+    except (json.JSONDecodeError, TypeError, AttributeError) as exc:
+        raise ValueError(
+            f"计划文件 {path} 不是有效的计划 JSON（{exc}）："
+            "用 plan 命令重新生成，或对照 examples/ 里的格式检查") from None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -66,6 +94,25 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--run", action="store_true", help="真的执行 ffmpeg（默认只预览命令）")
 
     args = parser.parse_args(argv)
+    try:
+        return _run(args)
+    except subprocess.CalledProcessError as exc:
+        print(f"出错：ffmpeg 执行失败（退出码 {exc.returncode}），"
+              "看上面的 ffmpeg 输出找原因", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        if exc.filename == "ffmpeg":
+            print("出错：找不到 ffmpeg，先安装 ffmpeg 再拼装", file=sys.stderr)
+        else:
+            where = f" {exc.filename}" if exc.filename else ""
+            print(f"出错：读写{where} 失败：{exc.strerror or exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"出错：{exc}", file=sys.stderr)
+        return 2
+
+
+def _run(args) -> int:
 
     if args.command == "date-card":
         card = make_date_card(_parse_date(args.date))
@@ -92,17 +139,26 @@ def main(argv: list[str] | None = None) -> int:
             print(text)
         return 0
 
-    plan = EpisodePlan.from_json(Path(args.plan_file).read_text(encoding="utf-8"))
+    plan = _load_plan(args.plan_file)
 
     if args.command == "subtitles":
         durations = [s.duration for s in plan.shots]
-        if args.audio_seconds:
+        # `is not None`, not truthiness: --audio-seconds 0 used to be
+        # silently ignored, emitting subtitles aligned to nothing.
+        if args.audio_seconds is not None:
+            if not math.isfinite(args.audio_seconds) or args.audio_seconds <= 0:
+                raise ValueError(
+                    f"--audio-seconds 是 {args.audio_seconds}，应为真实旁白"
+                    "时长的正数秒，如 20.5")
             durations = rescale_durations(durations, args.audio_seconds)
         cues = build_cues(
             [(s.line_zh, s.line_en) for s in plan.shots],
             plan.total_seconds,
             durations=durations,
         )
+        if plan.layout not in LAYOUTS:
+            raise ValueError(
+                f"未知版式 {plan.layout!r}，应为 horizontal 或 vertical")
         width, height = plan.size
         text = to_srt(cues) if args.format == "srt" else to_ass(cues, width, height)
         if args.out:
@@ -132,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
         today = "".join(s.line_zh for s in plan.shots)
         recent = []
         for f in args.against:
-            old = EpisodePlan.from_json(Path(f).read_text(encoding="utf-8"))
+            old = _load_plan(f)
             recent.append("".join(s.line_zh for s in old.shots))
         warnings = freshness_warnings(today, recent)
         if warnings:

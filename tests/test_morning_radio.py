@@ -695,3 +695,85 @@ class AssSafeAreaTest(unittest.TestCase):
         styles = self._styles(ass)
         self.assertEqual(styles["ZH"]["size"], 1080 // 22)
         self.assertIn("早安。", ass)
+
+
+class CliErrorTest(unittest.TestCase):
+    """Common user errors are one plain line + exit 2, never a traceback.
+
+    Verified before the fix: --audio-seconds 0 was silently ignored
+    (truthiness check) and emitted unaligned subtitles with exit 0,
+    while a typo'd plan path, a broken plan JSON and a bad --date all
+    died with raw tracebacks that never named the file at fault.
+    """
+
+    def _run_cli(self, argv):
+        import contextlib
+        import io
+        from morning_radio.cli import main
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def _plan_file(self, tmp):
+        import os
+        path = os.path.join(tmp, "plan.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(make_plan(date(2026, 12, 12)).to_json())
+        return path
+
+    def test_audio_seconds_zero_and_nan_rejected_not_ignored(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            plan = self._plan_file(tmp)
+            for value in ("0", "-3", "nan", "inf"):
+                code, out, err = self._run_cli(
+                    ["subtitles", plan, "--audio-seconds", value])
+                self.assertEqual(code, 2, value)
+                self.assertIn("--audio-seconds", err)
+                self.assertNotIn("Dialogue", out)
+            code, out, _ = self._run_cli(
+                ["subtitles", plan, "--audio-seconds", "20.5"])
+            self.assertEqual(code, 0)
+            self.assertIn("Dialogue", out)
+
+    def test_missing_and_broken_plan_file_named(self):
+        import os
+        import tempfile
+        code, _, err = self._run_cli(["check", "/nonexistent/plan.json"])
+        self.assertEqual(code, 2)
+        self.assertIn("/nonexistent/plan.json", err)
+        self.assertNotIn("Traceback", err)
+        with tempfile.TemporaryDirectory() as tmp:
+            broken = os.path.join(tmp, "broken.json")
+            with open(broken, "w", encoding="utf-8") as fh:
+                fh.write("{broken")
+            code, _, err = self._run_cli(["check", broken])
+            self.assertEqual(code, 2)
+            self.assertIn(broken, err)
+            self.assertIn("不是有效的计划 JSON", err)
+
+    def test_bad_date_plain_message(self):
+        code, _, err = self._run_cli(["date-card", "--date", "2026-13-40"])
+        self.assertEqual(code, 2)
+        self.assertIn("YYYY-MM-DD", err)
+        self.assertNotIn("Traceback", err)
+
+    def test_build_without_footage_plain_message(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            plan = self._plan_file(tmp)  # no footage assigned
+            code, _, err = self._run_cli(
+                ["build", plan, "--subtitles", "subs.ass"])
+            self.assertEqual(code, 2)
+            self.assertIn("no footage", err)
+            self.assertNotIn("Traceback", err)
+
+    def test_nonpositive_cue_durations_rejected(self):
+        import math
+        for durations in ([5.0, -1.0], [0.0], [math.nan]):
+            with self.assertRaises(ValueError):
+                build_cues([("早安", "Morning")] * len(durations),
+                           durations=durations)
+        with self.assertRaises(ValueError):
+            estimate_durations(["早安"], float("nan"))

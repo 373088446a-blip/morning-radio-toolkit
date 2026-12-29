@@ -22,6 +22,10 @@ class Cue:
 def estimate_durations(lines_zh: list[str], total_seconds: float = 22.0,
                        min_seconds: float = 2.0) -> list[float]:
     """Split total runtime proportionally to Chinese character count."""
+    if not math.isfinite(total_seconds) or total_seconds <= 0:
+        raise ValueError("total_seconds must be positive")
+    if not math.isfinite(min_seconds) or min_seconds < 0:
+        raise ValueError("min_seconds must not be negative")
     if not lines_zh:
         return []
     weights = [max(len(s.strip()), 4) for s in lines_zh]
@@ -72,6 +76,13 @@ def build_cues(pairs: list[tuple[str, str]], total_seconds: float = 22.0,
         durations = estimate_durations([zh for zh, _ in pairs], total_seconds)
     if len(durations) != len(pairs):
         raise ValueError("durations length must match number of lines")
+    # A hand-edited plan can carry 0/negative/NaN shot durations; without
+    # this they became cues that end before they start (or at NaN), which
+    # players silently drop or mis-time.
+    if any(not math.isfinite(d) or d <= 0 for d in durations):
+        raise ValueError("durations must all be positive")
+    if not math.isfinite(start_offset) or start_offset < 0:
+        raise ValueError("start_offset must not be negative")
     cues, t = [], start_offset
     for (zh, en), dur in zip(pairs, durations):
         cues.append(Cue(round(t, 3), round(t + dur, 3), zh, en))

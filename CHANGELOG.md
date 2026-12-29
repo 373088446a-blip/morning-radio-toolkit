@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.18 — 2026-12-29
+
+- The CLI now answers common mistakes in one plain line (exit 2)
+  instead of a traceback — or worse, silence. `--audio-seconds 0` was
+  silently ignored by a truthiness check and emitted subtitles
+  aligned to nothing with exit 0 (verified); 0/negative/NaN/Infinity
+  are now rejected naming the flag. A typo'd plan path, a broken or
+  hand-mangled plan JSON and a bad `--date` previously died with raw
+  `FileNotFoundError`/`JSONDecodeError`/`TypeError` tracebacks that
+  never named the file at fault; they now say which file and what to
+  do. `build` refusing a plan with missing footage, a missing ffmpeg
+  and an ffmpeg failure under `--run` are likewise one line each.
+  `build_cues`/`estimate_durations` also reject non-positive or
+  non-finite durations instead of emitting cues that end before they
+  start (or at NaN).
+
 ## 0.1.17 — 2026-12-28
 
 - `check` no longer crashes on the very files it exists to diagnose:
