@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.19 — 2026-12-30
+
+- `plan` now takes `--total-seconds` (default 22, unchanged). The
+  library always accepted a total, but the CLI never exposed it, so a
+  shorter or longer episode meant hand-editing `total_seconds` *and*
+  every shot duration in the JSON — they must sum to the total or
+  validation complains. Shot durations are now allocated to the
+  requested total by line length as before; 0/negative/NaN/Infinity
+  are rejected naming the flag. `make_plan` also scales the default
+  piano fades (0.8s in + 2.5s out) down proportionally on very short
+  totals, instead of generating a plan whose own fades exceed its
+  length and which `build` then refuses.
+
 ## 0.1.18 — 2026-12-29
 
 - The CLI now answers common mistakes in one plain line (exit 2)

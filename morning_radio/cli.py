@@ -67,6 +67,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="horizontal=抖音横屏, vertical=TikTok竖屏9:16")
     p.add_argument("--theme", choices=THEME_NAMES,
                    help="文案主题，默认按日期轮换（12 个主题）")
+    p.add_argument("--total-seconds", type=float, default=22.0,
+                   help="视频总时长（秒），默认 22；镜头时长按台词字数分配")
     p.add_argument("--out", help="写入文件，默认打印到终端")
 
     p = sub.add_parser("subtitles", help="由计划生成双语字幕 SRT/ASS")
@@ -130,7 +132,12 @@ def _run(args) -> int:
         return 0
 
     if args.command == "plan":
-        plan = make_plan(_parse_date(args.date), args.layout, args.theme)
+        if not math.isfinite(args.total_seconds) or args.total_seconds <= 0:
+            raise ValueError(
+                f"--total-seconds 是 {args.total_seconds}，应为正数秒，"
+                "如 22（默认）或 18")
+        plan = make_plan(_parse_date(args.date), args.layout, args.theme,
+                         total_seconds=args.total_seconds)
         text = plan.to_json()
         if args.out:
             Path(args.out).write_text(text + "\n", encoding="utf-8")

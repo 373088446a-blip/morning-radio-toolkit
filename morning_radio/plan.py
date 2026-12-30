@@ -84,10 +84,19 @@ def make_plan(d: date, layout: str = "horizontal", theme: str | None = None,
              duration=round(c.end - c.start, 3))
         for l, c in zip(copy.lines, cues)
     ]
+    # Default fades (0.8 + 2.5) assume the usual ~22s episode; on a
+    # short plan they would exceed the total and validate/build would
+    # refuse a plan this function just generated. Scale them down
+    # proportionally so a generated plan is always buildable as-is.
+    fade_in, fade_out = 0.8, 2.5
+    if fade_in + fade_out > total_seconds:
+        scale = total_seconds / (fade_in + fade_out)
+        fade_in, fade_out = round(fade_in * scale, 3), round(fade_out * scale, 3)
     return EpisodePlan(
         day=d.isoformat(), theme=copy.theme, layout=layout,
         total_seconds=total_seconds,
         date_card=make_date_card(d).to_dict(), shots=shots,
+        music_fade_in_seconds=fade_in, music_fade_out_seconds=fade_out,
         special_day_note=special_day_note(d) or "",
     )
 

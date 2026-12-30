@@ -58,7 +58,8 @@ python3 -m morning_radio date-card --date 2026-12-12
 # 1b. 渲染 PNG 日期卡（需要 Pillow；竖版加 --layout vertical）
 python3 -m morning_radio date-card --date 2026-12-12 --png date-card.png
 
-# 2. 生成一集计划（文案、镜头、时长、拍摄提示）
+# 2. 生成一集计划（文案、镜头、时长、拍摄提示；总时长默认 22 秒，
+#    可用 --total-seconds 18 改短/改长，镜头时长会自动按台词分配）
 python3 -m morning_radio plan --date 2026-12-12 --layout vertical \
     --out examples/plan-2026-12-12-vertical.json
 

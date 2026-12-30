@@ -777,3 +777,56 @@ class CliErrorTest(unittest.TestCase):
                            durations=durations)
         with self.assertRaises(ValueError):
             estimate_durations(["早安"], float("nan"))
+
+
+class PlanTotalSecondsTest(unittest.TestCase):
+    """plan --total-seconds: library supported it, CLI never exposed it.
+
+    A shorter/longer episode previously meant hand-editing total_seconds
+    AND every shot duration in the JSON (they must sum to the total),
+    or the plan failed validation. Short totals also generated plans
+    build refused: default fades 0.8+2.5 exceed a 2s total.
+    """
+
+    def _run_cli(self, argv):
+        import contextlib
+        import io
+        from morning_radio.cli import main
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_cli_total_seconds_sets_total_and_shot_durations(self):
+        import json
+        code, out, _ = self._run_cli(
+            ["plan", "--date", "2026-12-30", "--total-seconds", "18"])
+        self.assertEqual(code, 0)
+        plan = json.loads(out)
+        self.assertEqual(plan["total_seconds"], 18.0)
+        self.assertAlmostEqual(
+            sum(s["duration"] for s in plan["shots"]), 18.0, delta=0.01)
+        # Default unchanged when the flag is absent.
+        code, out, _ = self._run_cli(["plan", "--date", "2026-12-30"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["total_seconds"], 22.0)
+
+    def test_cli_total_seconds_rejects_non_positive_and_nan(self):
+        for value in ("0", "-3", "nan", "inf"):
+            code, out, err = self._run_cli(
+                ["plan", "--date", "2026-12-30",
+                 "--total-seconds", value])
+            self.assertEqual(code, 2, value)
+            self.assertIn("--total-seconds", err)
+            self.assertEqual(out, "")
+
+    def test_short_plan_scales_music_fades_to_fit(self):
+        plan = make_plan(date(2026, 12, 30), total_seconds=2.0)
+        self.assertLessEqual(
+            plan.music_fade_in_seconds + plan.music_fade_out_seconds, 2.0)
+        self.assertFalse(
+            [p for p in validate_plan(plan) if "fade" in p or "淡" in p])
+        normal = make_plan(date(2026, 12, 30))
+        self.assertEqual(
+            (normal.music_fade_in_seconds, normal.music_fade_out_seconds),
+            (0.8, 2.5))
