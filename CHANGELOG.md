@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.20 — 2026-12-31
+
+- `build` now survives a subtitle path containing an apostrophe or
+  `=`. The `subtitles=` argument is parsed twice (filtergraph, then
+  filter options), and the old `\'` inside the quotes ended the quote,
+  so a folder like `it's [a];b,c` made ffmpeg parse the rest of the
+  path as more filters and die with "No such filter: 'b'" (verified
+  end-to-end); an unescaped `=` was read as an option assignment.
+  New `escape_subtitle_path` closes the quote around a triple-escaped
+  apostrophe and backslash-escapes `:`/`=` inside the quotes, while
+  `;`, `,` and `[ ]` stay literal there. Verified end-to-end with
+  ffmpeg: a subtitle file under `it's [a];b,c=d e/` now assembles.
+
 ## 0.1.19 — 2026-12-30
 
 - `plan` now takes `--total-seconds` (default 22, unchanged). The

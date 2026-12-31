@@ -17,6 +17,28 @@ import subprocess
 from .plan import LAYOUTS, EpisodePlan, is_still_image
 
 
+def escape_subtitle_path(path: str) -> str:
+    """Quote a subtitle path for ffmpeg's ``subtitles=`` filter argument.
+
+    The path is parsed twice — once as filtergraph syntax, once as the
+    filter's own options — so the escaping is not the obvious one.
+    Inside the single quotes, ``;``, ``,`` and ``[ ]`` are safe as-is,
+    but ``:`` (option separator, e.g. a Windows drive letter) and ``=``
+    (option assignment) still need a backslash. An apostrophe cannot
+    appear inside the quotes at all: ``\\'`` there ends the quote and
+    the rest of the path is parsed as more filters (verified: a folder
+    like ``it's [a];b,c`` died with "No such filter: 'b'"). The quote
+    must be closed, the apostrophe written triple-escaped for the two
+    parsing levels, and the quote reopened. Backslashes become ``/``
+    first so Windows paths work.
+    """
+    escaped = (path.replace("\\", "/")
+               .replace(":", "\\:")
+               .replace("=", "\\=")
+               .replace("'", "'\\\\\\''"))
+    return f"'{escaped}'"
+
+
 def build_ffmpeg_command(plan: EpisodePlan, subtitle_file: str,
                          output: str = "morning-radio.mp4",
                          fps: int = 25) -> list[str]:
@@ -84,9 +106,7 @@ def build_ffmpeg_command(plan: EpisodePlan, subtitle_file: str,
         )
     concat_in = "".join(f"[v{i}]" for i in range(len(clips)))
     filters.append(f"{concat_in}concat=n={len(clips)}:v=1:a=0[base]")
-    # Escape path for the subtitles filter.
-    sub = subtitle_file.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
-    filters.append(f"[base]subtitles='{sub}'[vout]")
+    filters.append(f"[base]subtitles={escape_subtitle_path(subtitle_file)}[vout]")
 
     audio_map: list[str] = []
     if audio_inputs:

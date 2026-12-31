@@ -146,6 +146,27 @@ class FfmpegTest(unittest.TestCase):
         self.assertIn("amix=inputs=2", text)
         self.assertIn("volume=0.18", text)  # piano under voice
 
+    def test_subtitle_path_with_apostrophe_and_equals_escaped(self):
+        # The subtitles= argument is parsed twice (filtergraph, then
+        # filter options). A plain \' inside the quotes ended the
+        # quote, so a folder like "it's [a];b,c" made ffmpeg parse
+        # the rest of the path as filters ("No such filter: 'b'",
+        # verified end-to-end), and an unescaped "=" was read as an
+        # option assignment. The apostrophe must close the quote,
+        # appear triple-escaped, and reopen it; ":" and "=" take a
+        # single backslash inside the quotes.
+        from morning_radio.ffmpeg_build import escape_subtitle_path
+        self.assertEqual(
+            escape_subtitle_path("it's [a];b,c=d/subs.ass"),
+            "'it'\\\\\\''s [a];b,c\\=d/subs.ass'")
+        self.assertEqual(
+            escape_subtitle_path("C:\\videos\\subs.ass"),
+            "'C\\:/videos/subs.ass'")
+        cmd = build_ffmpeg_command(
+            self._plan_with_footage(), "it's/subs.ass")
+        filtergraph = cmd[cmd.index("-filter_complex") + 1]
+        self.assertIn("subtitles='it'\\\\\\''s/subs.ass'", filtergraph)
+
     def test_mix_does_not_halve_narration(self):
         # amix defaults to normalize=true, scaling every input by
         # 1/inputs: the narration (volume=1.0) came out at half level
