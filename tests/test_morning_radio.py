@@ -851,3 +851,66 @@ class PlanTotalSecondsTest(unittest.TestCase):
         self.assertEqual(
             (normal.music_fade_in_seconds, normal.music_fade_out_seconds),
             (0.8, 2.5))
+
+
+class PlanFileTypeTest(unittest.TestCase):
+    """Wrong-typed fields in a hand-edited plan are named, not crashed on.
+
+    Verified before the fix: total_seconds "22" (quoted), a null
+    music_volume or line_zh, and a quoted shot duration all loaded
+    fine, then ``check`` died with a raw TypeError/AttributeError
+    traceback that never named the field. ``true`` as a duration
+    silently meant 1 second (bool is an int subclass).
+    """
+
+    def _data(self):
+        return make_plan(date(2026, 12, 12)).to_dict()
+
+    def test_wrong_typed_fields_rejected_naming_the_field(self):
+        cases = [
+            ("total_seconds", lambda d: d.update(total_seconds="22")),
+            ("total_seconds", lambda d: d.update(total_seconds=True)),
+            ("music_volume", lambda d: d.update(music_volume=None)),
+            ("duration", lambda d: d["shots"][0].update(duration="4.5")),
+            ("line_zh", lambda d: d["shots"][0].update(line_zh=None)),
+            ("shots", lambda d: d.update(shots={"a": 1})),
+            ("theme", lambda d: d.pop("theme")),
+            ("totl_seconds", lambda d: d.update(totl_seconds=22)),
+        ]
+        for field_name, mutate in cases:
+            data = self._data()
+            mutate(data)
+            with self.assertRaises(ValueError) as ctx:
+                EpisodePlan.from_dict(data)
+            self.assertIn(field_name, str(ctx.exception), field_name)
+
+    def test_int_numbers_accepted_and_input_not_mutated(self):
+        data = self._data()
+        data["total_seconds"] = 22  # JSON int, not float
+        again = EpisodePlan.from_dict(data)
+        self.assertEqual(again.total_seconds, 22.0)
+        # from_dict used to pop "shots" out of the caller's dict.
+        self.assertIn("shots", data)
+        self.assertEqual(len(data["shots"]), len(again.shots))
+
+    def test_cli_check_wrong_typed_plan_plain_message(self):
+        import contextlib
+        import io
+        import json
+        import os
+        import tempfile
+        from morning_radio.cli import main
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "plan.json")
+            data = self._data()
+            data["total_seconds"] = "22"
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(data, fh)
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), \
+                    contextlib.redirect_stderr(err):
+                code = main(["check", path])
+            self.assertEqual(code, 2)
+            self.assertIn(path, err.getvalue())
+            self.assertIn("total_seconds", err.getvalue())
+            self.assertNotIn("Traceback", err.getvalue())

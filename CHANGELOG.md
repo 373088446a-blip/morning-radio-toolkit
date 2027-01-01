@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.21 — 2027-01-01
+
+- A hand-edited plan with a wrong-typed field no longer crashes
+  `check`/`subtitles`/`build` with a traceback. Quoting a number
+  (`"total_seconds": "22"`), blanking a field to `null`, or a quoted
+  shot `duration` all loaded fine and then died inside validation
+  with a raw `TypeError`/`AttributeError` that never named the field
+  (verified); `true` as a duration silently meant 1 second, since
+  bool is an int subclass. `EpisodePlan.from_dict` now checks every
+  field's type on load and rejects the plan naming the field (with a
+  "去掉数字外面的引号" hint for quoted numbers), as it does for a
+  missing `day`/`theme`, a non-list `shots`, and unknown fields
+  (the classic typo'd key). Plain JSON ints are still accepted, old
+  plans missing optional fields still load, and `from_dict` no
+  longer mutates the caller's dict (it used to pop `shots` out).
+
 ## 0.1.20 — 2026-12-31
 
 - `build` now survives a subtitle path containing an apostrophe or

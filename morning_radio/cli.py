@@ -41,7 +41,8 @@ def _load_plan(path: str) -> EpisodePlan:
             f"读不到计划文件 {path}：{exc.strerror or exc}") from None
     try:
         return EpisodePlan.from_json(text)
-    except (json.JSONDecodeError, TypeError, AttributeError) as exc:
+    except (json.JSONDecodeError, TypeError, AttributeError,
+            ValueError) as exc:
         raise ValueError(
             f"计划文件 {path} 不是有效的计划 JSON（{exc}）："
             "用 plan 命令重新生成，或对照 examples/ 里的格式检查") from None

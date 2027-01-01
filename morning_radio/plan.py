@@ -65,12 +65,104 @@ class EpisodePlan:
 
     @classmethod
     def from_dict(cls, data: dict) -> "EpisodePlan":
-        shots = [Shot(**s) for s in data.pop("shots", [])]
+        """Build a plan from parsed JSON, checking every field's type.
+
+        Plans are hand-edited (footage paths, durations), and the
+        classic slips — a number quoted as ``"22"``, a field blanked
+        to ``null``, ``true`` for a duration — used to load fine and
+        then crash ``check``/``subtitles``/``build`` with a raw
+        TypeError traceback far from the field at fault (verified).
+        Reject them here, naming the field. The input dict is not
+        mutated, so callers may reuse it.
+        """
+        if not isinstance(data, dict):
+            raise ValueError(
+                f"计划应为 JSON 对象，实际是 {_type_name(data)}")
+        data = dict(data)
+        unknown = sorted(set(data) - _PLAN_FIELDS)
+        if unknown:
+            raise ValueError(
+                f"计划里有不认识的字段 {unknown}（拼写错了？），"
+                f"可用字段：{sorted(_PLAN_FIELDS)}")
+        for name in ("day", "theme"):
+            if name not in data:
+                raise ValueError(f"计划缺少必填字段 {name}")
+            _require_str(name, data[name])
+        for name in _PLAN_STR_FIELDS - {"day", "theme"}:
+            if name in data:
+                _require_str(name, data[name])
+        for name in _PLAN_NUMBER_FIELDS:
+            if name in data:
+                data[name] = _require_number(name, data[name])
+        if "date_card" in data and not isinstance(data["date_card"], dict):
+            raise ValueError(
+                f"date_card 应为 JSON 对象，实际是 "
+                f"{_type_name(data['date_card'])}")
+        raw_shots = data.pop("shots", [])
+        if not isinstance(raw_shots, list):
+            raise ValueError(
+                f"shots 应为镜头列表，实际是 {_type_name(raw_shots)}")
+        shots = [_shot_from_dict(i, s) for i, s in enumerate(raw_shots, 1)]
         return cls(shots=shots, **data)
 
     @classmethod
     def from_json(cls, text: str) -> "EpisodePlan":
         return cls.from_dict(json.loads(text))
+
+
+_PLAN_STR_FIELDS = {"day", "theme", "layout", "narration_audio",
+                    "music_audio", "special_day_note"}
+_PLAN_NUMBER_FIELDS = {"total_seconds", "music_volume",
+                       "music_fade_in_seconds", "music_fade_out_seconds"}
+_PLAN_FIELDS = (_PLAN_STR_FIELDS | _PLAN_NUMBER_FIELDS
+                | {"date_card", "shots"})
+_SHOT_STR_FIELDS = {"line_zh", "line_en", "footage", "shot_hint"}
+_SHOT_FIELDS = _SHOT_STR_FIELDS | {"duration"}
+
+
+def _type_name(value) -> str:
+    return {type(None): "null", bool: "true/false", str: "字符串",
+            list: "列表", dict: "对象"}.get(type(value),
+                                            type(value).__name__)
+
+
+def _require_str(name: str, value) -> None:
+    if not isinstance(value, str):
+        raise ValueError(
+            f"{name} 应为字符串，实际是 {_type_name(value)}："
+            "检查这个字段是不是填错了")
+
+
+def _require_number(name: str, value) -> float:
+    # bool is an int subclass: total_seconds: true would silently
+    # become a 1-second episode instead of an obvious typo.
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        hint = "（去掉数字外面的引号）" if isinstance(value, str) else ""
+        raise ValueError(
+            f"{name} 应为数字，实际是 {_type_name(value)}{hint}")
+    return float(value)
+
+
+def _shot_from_dict(index: int, data) -> Shot:
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"第{index}个镜头应为 JSON 对象，实际是 {_type_name(data)}")
+    unknown = sorted(set(data) - _SHOT_FIELDS)
+    if unknown:
+        raise ValueError(
+            f"第{index}个镜头里有不认识的字段 {unknown}（拼写错了？），"
+            f"可用字段：{sorted(_SHOT_FIELDS)}")
+    data = dict(data)
+    for name in ("line_zh", "line_en"):
+        if name not in data:
+            raise ValueError(f"第{index}个镜头缺少必填字段 {name}")
+    for name in _SHOT_STR_FIELDS:
+        if name in data:
+            _require_str(f"第{index}个镜头的 {name}", data[name])
+    if "duration" in data:
+        data["duration"] = _require_number(
+            f"第{index}个镜头的 duration", data["duration"])
+    return Shot(**data)
 
 
 def make_plan(d: date, layout: str = "horizontal", theme: str | None = None,
