@@ -449,6 +449,35 @@ class QaTest(unittest.TestCase):
         self.assertIn("竖屏 9:16", text)
         self.assertIn("真实街景实拍", text)
 
+    def test_unknown_layout_reported_not_crash_or_guessed(self):
+        # A hand-edited layout typo ("vertica") crashed check with a
+        # bare KeyError from plan.size (verified), hiding every
+        # footage result, and filming_checklist silently labelled
+        # anything non-horizontal as vertical — sending the filmer
+        # out shooting 9:16 for a plan that was never vertical.
+        # check_footage must name the layout and still report the
+        # footage problems that need no target size; the checklist
+        # must refuse rather than guess an orientation.
+        import tempfile
+        from pathlib import Path
+        plan = make_plan(date(2026, 12, 12))
+        plan.layout = "vertica"
+        with tempfile.TemporaryDirectory() as tmp:
+            clip = Path(tmp) / "clip.mp4"
+            clip.write_bytes(b"clip")
+            plan.shots[0].footage = str(clip)
+            # Shot 2 missing, shot 1 too short for its line: both
+            # still reported despite the unknown layout.
+            probe = lambda p: ClipInfo(p, 640, 360, 1.0, 25.0)
+            problems = check_footage(plan, probe=probe)
+            self.assertTrue(any("未知版式 'vertica'" in p for p in problems))
+            self.assertTrue(any("第2镜头缺素材" in p for p in problems))
+            self.assertTrue(any("第1镜头素材时长" in p for p in problems))
+            # No resolution verdict without a target size to judge by.
+            self.assertFalse(any("不要放大" in p for p in problems))
+        with self.assertRaisesRegex(ValueError, "未知版式"):
+            filming_checklist(plan)
+
     def test_check_audio_missing_and_clipped_narration(self):
         # Assembly caps output at total_seconds: a longer narration
         # loses its last words silently, and a missing audio file only

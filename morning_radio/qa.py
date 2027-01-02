@@ -14,7 +14,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from .plan import EpisodePlan, is_still_image
+from .plan import LAYOUTS, EpisodePlan, is_still_image
 
 
 @dataclass(frozen=True)
@@ -159,8 +159,19 @@ def check_footage(plan: EpisodePlan, probe=probe_clip) -> list[str]:
     slip when filling in footage paths by hand), instead of each line
     getting its own matched scene.
     """
-    width, height = plan.size
+    # A hand-edited layout typo ("vertica") used to crash here with a
+    # bare KeyError from plan.size — hiding every footage result —
+    # even though validate_plan already names the problem in plain
+    # language. Report it the same way (so the CLI's dedupe merges
+    # the two) and keep checking what does not need a target size:
+    # existence, reuse, readability and clip length. Only the
+    # resolution comparison is skipped; there is no target to
+    # compare against until the layout is fixed.
+    size = LAYOUTS.get(plan.layout)
     problems: list[str] = []
+    if size is None:
+        problems.append(
+            f"未知版式 {plan.layout!r}，应为 horizontal 或 vertical")
     seen: dict[tuple[int, int], int] = {}  # (device, inode) -> first shot
     ffprobe_missing = False
     for i, shot in enumerate(plan.shots, 1):
@@ -196,9 +207,11 @@ def check_footage(plan: EpisodePlan, probe=probe_clip) -> list[str]:
                 "视频或图片（文件损坏、还没下载完，或把音频填进了素材位"
                 "都会这样），换一段再 check")
             continue
-        if info.width < width or info.height < height:
+        if size is not None and (info.width < size[0]
+                                 or info.height < size[1]):
             problems.append(
-                f"第{i}镜头素材只有 {info.width}x{info.height}，低于目标 {width}x{height}："
+                f"第{i}镜头素材只有 {info.width}x{info.height}，"
+                f"低于目标 {size[0]}x{size[1]}："
                 "不要放大凑数，会糊，换高清原片"
             )
         # A still image is looped to the shot length at build time, so
@@ -212,6 +225,13 @@ def check_footage(plan: EpisodePlan, probe=probe_clip) -> list[str]:
 
 def filming_checklist(plan: EpisodePlan) -> str:
     """Shot list to hand to whoever films the street scenes."""
+    # Anything that is not "horizontal" used to be labelled vertical,
+    # so a layout typo sent the filmer out shooting 9:16 for a plan
+    # that was never vertical. Refuse instead of guessing.
+    if plan.layout not in LAYOUTS:
+        raise ValueError(
+            f"未知版式 {plan.layout!r}，应为 horizontal 或 vertical："
+            "改好计划里的 layout 再打印拍摄清单，免得按错方向拍")
     orientation = "横屏 16:9" if plan.layout == "horizontal" else "竖屏 9:16"
     lines = [
         f"拍摄清单 {plan.day}（{orientation}，每段 3-4 秒，拿稳手机）",

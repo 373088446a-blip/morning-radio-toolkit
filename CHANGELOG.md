@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.22 — 2027-01-02
+
+- A layout typo in a hand-edited plan (`"layout": "vertica"`) no
+  longer crashes `check` or misleads `checklist`. `check_footage`
+  read `plan.size` unconditionally, so it died with a bare
+  `KeyError: 'vertica'` traceback (verified) and hid every footage
+  result, even though `validate_plan` already names the problem in
+  plain language; `filming_checklist` labelled anything
+  non-horizontal as vertical, so the same typo sent the filmer out
+  shooting 9:16 for a plan that was never vertical. `check_footage`
+  now reports the unknown layout in the same wording (the CLI dedupe
+  merges it with `validate_plan`'s) and still checks existence,
+  reuse, readability and clip length — only the resolution
+  comparison is skipped, since there is no target size until the
+  layout is fixed. `filming_checklist` refuses with a plain
+  ValueError (CLI exit 2) instead of guessing an orientation.
+
 ## 0.1.21 — 2027-01-01
 
 - A hand-edited plan with a wrong-typed field no longer crashes
